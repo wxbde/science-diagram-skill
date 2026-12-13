@@ -420,9 +420,10 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
     struct_bad = []
     node_ids = [str(n.get("id")) for n in nodes]
     edge_ids = [str(e.get("id")) for e in edges]
-    # 边端点在 build_diagram 里存的是 label（pos.get(r["source"]) 按 label 索引），
-    # 不是 id（id 会把 "GTP-RAS" 规范成 "GTP_RAS"）——端点必须对照 label 集合。
+    # 边端点可写实体 id 或 label（通用示意图常见短 id + 中文长 label），
+    # 故端点必须同时对照 id 集合与 label 集合（build_diagram 已按 id/label 归一解析）。
     node_labels = [str(n.get("label")) for n in nodes]
+    node_refset = set(node_ids) | set(node_labels)
     dup_n = {x for x in node_ids if node_ids.count(x) > 1}
     dup_e = {x for x in edge_ids if edge_ids.count(x) > 1}
     dup_l = {x for x in node_labels if node_labels.count(x) > 1}
@@ -432,12 +433,11 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
         struct_bad.append("重复边ID:%s" % sorted(dup_e))
     if dup_l:
         struct_bad.append("重复节点label:%s" % sorted(dup_l))
-    lset = set(node_labels)
     for e in edges:
         s, t = str(e.get("source", "")), str(e.get("target", ""))
-        if s not in lset:
+        if s not in node_refset:
             struct_bad.append("%s source=%s不存在" % (e.get("id"), s))
-        if t not in lset:
+        if t not in node_refset:
             struct_bad.append("%s target=%s不存在" % (e.get("id"), t))
         if s == t and not e.get("self_loop"):
             struct_bad.append("%s 自环%s->%s未声明self_loop" % (e.get("id"), s, t))
