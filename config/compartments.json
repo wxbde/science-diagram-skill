@@ -1,0 +1,49 @@
+{
+  "schema_version": "science-diagram/compartments-1.0",
+  "description": "泳道分层布局：生物机制材料用亚细胞区室泳道（胞外->膜->胞内->核内）；通用流程/结构/概念示意图用材料自带的阶段/模块/层级泳道（lane 名来自材料，本文件只给生物预设与通用泳道提示词）。实体放到哪个泳道须来自材料，无法判定放 unknown 并标不确定性。",
+  "lane_order": ["extracellular", "membrane", "cytoplasm", "nucleus", "other", "unknown"],
+  "lanes": {
+    "extracellular": {
+      "label_zh": "细胞外",
+      "label_en": "Extracellular",
+      "hint_words": ["胞外", "细胞外", "配体", "分泌", "extracellular", "ligand", "outside the cell"]
+    },
+    "membrane": {
+      "label_zh": "细胞膜",
+      "label_en": "Membrane",
+      "hint_words": ["膜上", "跨膜", "受体", "膜受体", "membrane", "transmembrane", "receptor"],
+      "transmembrane": true
+    },
+    "cytoplasm": {
+      "label_zh": "细胞质",
+      "label_en": "Cytoplasm",
+      "hint_words": ["胞质", "细胞质", "胞内", "细胞质基质", "cytoplasm", "cytosol", "cytoplasmic"]
+    },
+    "nucleus": {
+      "label_zh": "细胞核",
+      "label_en": "Nucleus",
+      "hint_words": ["核内", "细胞核", "核中", "nucleus", "nuclear"]
+    },
+    "other": {
+      "label_zh": "其他区室",
+      "label_en": "Other",
+      "hint_words": ["线粒体", "内质网", "高尔基体", "溶酶体", "mitochondria", "er ", "golgi", "lysosome"],
+      "note": "具体细胞器在此泳道，label 由实体自带 compartment_label 指定"
+    },
+    "unknown": {
+      "label_zh": "区室未标注",
+      "label_en": "Unassigned",
+      "hint_words": []
+    }
+  },
+  "generic_lane_hints": {
+    "description": "通用示意图（非生物机制）的泳道/分区提示词。命中时 lane 名取自材料原文（如「阶段一」「上游」「模块A」），不套用上面的生物区室预设。",
+    "marker_words": ["阶段", "第…步", "步骤", "模块", "分区", "上游", "中游", "下游", "输入", "输出", "处理", "phase", "stage", "step", "module", "lane", "input", "output"]
+  },
+  "rules": [
+    "生物机制材料：跨膜受体必须落在 membrane 泳道并标 transmembrane=true，不得画入 cytoplasm；转录因子/核内事件落 nucleus 泳道。",
+    "通用示意图：泳道名取自材料的阶段/模块/层级词，多个实体同属一个泳道时按材料顺序排列。",
+    "上下游方向由泳道层级 + 材料方向词共同决定；同泳道内按材料出现顺序或拓扑顺序排列。",
+    "反馈环用 feedback=true 标记，布局走背面弧线，避免与主路径重叠误读。"
+  ]
+}
