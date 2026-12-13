@@ -1,0 +1,144 @@
+{
+  "schema_version": "science-diagram/interaction-map-1.0",
+  "description": "关系词 -> 边语义（relation）+ 端点样式（marker）+ 方向 + 证据要求。涵盖通用示意图关系（包含/并列/上下游/因果/时序）与生物机制关系（激活/抑制/结合/修饰/募集/转位/表达）。关系判定优先按 phrases 精确匹配，再按 keywords 子串匹配；无法判定一律 unknown 并标不确定性，不臆造方向。",
+  "relations": {
+    "activation": {
+      "label_zh": "激活/促进",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "activation",
+      "default_confidence": "medium",
+      "phrases": ["激活", "促进", "正向调控", "上调", "活化", "induces", "activates", "promotes", "upregulates", "positively regulates"],
+      "keywords": ["促进", "激活", "上调", "增强", "活化", "刺激", "诱导", "activate", "promote", "induce", "upregulat", "stimulat", "增强表达"]
+    },
+    "inhibition": {
+      "label_zh": "抑制/阻遏",
+      "marker": "tbar",
+      "line_style": "solid",
+      "color_key": "inhibition",
+      "default_confidence": "medium",
+      "phrases": ["抑制", "负向调控", "下调", "阻断", "inhibits", "suppresses", "downregulates", "negatively regulates"],
+      "keywords": ["抑制", "阻遏", "下调", "阻断", "削弱", "inhibit", "suppress", "downregulat", "block", "repress", " knockdown"]
+    },
+    "binding": {
+      "label_zh": "结合/相互作用",
+      "marker": "none",
+      "line_style": "solid",
+      "color_key": "binding",
+      "default_confidence": "medium",
+      "phrases": ["结合", "相互作用", "形成复合物", "binds", "interacts with", "forms a complex with", "associates with"],
+      "keywords": ["结合", "互作", "相互作用", "结合于", "bind", "interact", "complex with", "associat"]
+    },
+    "phosphorylation": {
+      "label_zh": "磷酸化修饰",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "modification",
+      "default_confidence": "medium",
+      "phrases": ["磷酸化", "phosphorylates", "phosphorylation of"],
+      "keywords": ["磷酸化", "phosphorylat", "p-", "磷酸基团"]
+    },
+    "ubiquitination": {
+      "label_zh": "泛素化修饰",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "modification",
+      "default_confidence": "medium",
+      "phrases": ["泛素化", "ubiquitinates", "ubiquitination of"],
+      "keywords": ["泛素化", "ubiquitinat", "降解", "degrad"]
+    },
+    "recruitment": {
+      "label_zh": "募集/招募",
+      "marker": "arrow",
+      "line_style": "dashed",
+      "color_key": "recruitment",
+      "default_confidence": "low",
+      "phrases": ["募集", "招募", "recruits", "recruited to"],
+      "keywords": ["募集", "招募", "recruit"]
+    },
+    "translocation": {
+      "label_zh": "转运/转位",
+      "marker": "arrow",
+      "line_style": "dashed",
+      "color_key": "translocation",
+      "default_confidence": "medium",
+      "phrases": ["转位", "转运", "核转位", "translocates", "translocation to", "transports"],
+      "keywords": ["转位", "转运", "入核", "出核", "translocat", "transport", "nuclear import", "nuclear export"]
+    },
+    "expression": {
+      "label_zh": "表达调控",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "expression",
+      "default_confidence": "medium",
+      "phrases": ["表达", "转录", "表达上调", "表达下调", "expresses", "transcribes"],
+      "keywords": ["表达", "转录", "express", "transcri"]
+    },
+    "containment": {
+      "label_zh": "包含/组成",
+      "marker": "diamond",
+      "line_style": "solid",
+      "color_key": "containment",
+      "default_confidence": "medium",
+      "phrases": ["由…组成", "包含", "含有", "包括", "分为", "consists of", "is composed of", "contains", "includes", "comprises", "has part"],
+      "keywords": ["包含", "含有", "包括", "组成", "分为", "构成", "consist", "contain", "include", "compris", "part of"]
+    },
+    "parallel": {
+      "label_zh": "并列/并行",
+      "marker": "none",
+      "line_style": "solid",
+      "color_key": "parallel",
+      "default_confidence": "medium",
+      "phrases": ["并列", "并行", "同时进行", "平行", "parallel to", "alongside", "co-occurs with"],
+      "keywords": ["并列", "并行", "同时", "平行", "parallel", "alongside", "co-occur"]
+    },
+    "upstream_downstream": {
+      "label_zh": "上下游",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "upstream_downstream",
+      "default_confidence": "medium",
+      "phrases": ["上游", "下游", "先于", "upstream", "downstream", "precedes", "follows"],
+      "keywords": ["上游", "下游", "先于", "之后", "之前", "upstream", "downstream", "preced"]
+    },
+    "causal": {
+      "label_zh": "因果/导致",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "causal",
+      "default_confidence": "medium",
+      "phrases": ["导致", "引起", "造成", "使得", "进而", "从而", "leads to", "causes", "results in", "gives rise to"],
+      "keywords": ["导致", "引起", "造成", "使得", "进而", "从而", "lead to", "cause", "result in", "give rise"]
+    },
+    "temporal": {
+      "label_zh": "时序/随后",
+      "marker": "arrow",
+      "line_style": "solid",
+      "color_key": "temporal",
+      "default_confidence": "medium",
+      "phrases": ["然后", "随后", "接着", "继而", "then", "subsequently", "followed by", "next step"],
+      "keywords": ["然后", "随后", "接着", "继而", "then", "subsequently", "followed by"]
+    },
+    "unknown": {
+      "label_zh": "关系未定/待确认",
+      "marker": "none",
+      "line_style": "dotted",
+      "color_key": "unknown",
+      "default_confidence": "low",
+      "phrases": [],
+      "keywords": []
+    }
+  },
+  "markers": {
+    "arrow": {"label_zh": "有向促进/流向", "shape": "triangle"},
+    "tbar": {"label_zh": "抑制（T形端点）", "shape": "tbar"},
+    "diamond": {"label_zh": "包含（菱形端点）", "shape": "diamond"},
+    "none": {"label_zh": "无向/并列/未定", "shape": "none"}
+  },
+  "direction_hints": {
+    "upstream_words": ["上游", "受体", "配体", "膜上", "胞外", "刺激", "起始", "先于", "输入", "upstream", "receptor", "ligand", "before", "input", "initial"],
+    "downstream_words": ["下游", "核内", "细胞核", "终末", "效应", "之后", "输出", "结果", "downstream", "nucleus", "nuclear", "effector", "after", "output", "result"],
+    "note": "方向只能由材料中的上下游/层级词或实体区室推出；两者皆无则 direction=unknown，不得默认从左到右当作事实。"
+  },
+  "feedback_keywords": ["反馈", "负反馈", "正反馈", "feedback", "loop", "回环", "自身抑制", "循环", "迭代"]
+}
