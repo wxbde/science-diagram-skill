@@ -26,7 +26,8 @@
     "input": {"shape": "ellipse", "italic": false, "fill": "#EAF2FB", "stroke": "#2E6F9E"},
     "output": {"shape": "ellipse", "italic": false, "fill": "#E9F5EC", "stroke": "#3F8F57"},
     "method": {"shape": "rect", "italic": false, "fill": "#EFE9F7", "stroke": "#7B5EA7"},
-    "result": {"shape": "ellipse", "italic": false, "fill": "#FFF6DA", "stroke": "#B8901F"}
+    "result": {"shape": "ellipse", "italic": false, "fill": "#FFF6DA", "stroke": "#B8901F"},
+    "factor": {"shape": "ellipse", "italic": false, "fill": "#EDF1F5", "stroke": "#55606A"}
   },
   "edge_colors": {
     "activation": "#2E6F9E",
@@ -40,6 +41,7 @@
     "parallel": "#B08A3E",
     "upstream_downstream": "#1F7A8C",
     "causal": "#C44536",
+    "negative": "#B3553D",
     "temporal": "#5E7CE2",
     "unknown": "#9AA0A6"
   },
@@ -67,6 +69,7 @@
     "parallel": "并列/并行",
     "upstream_downstream": "上下游",
     "causal": "因果/导致",
+    "negative": "负向/保护",
     "temporal": "时序/随后",
     "unknown": "关系待确认"
   },
