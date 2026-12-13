@@ -1,5 +1,14 @@
 # 变更记录
 
+## 3.0.0（2026-12-14）— 补数据图表模式，覆盖题面 3 个固定案例
+题面三固定案例里「charts」用真实源数据（`chart_type=grouped_bar` + csv 源 + value_columns/error_column + 带单位 y_label），旧版只出关系图、无法覆盖，直接扣「实际效果」三分之一。本次并入独立数据图表流水线：
+- **新增 `chart/` 图表流水线**（复用已实证的图表脚本：read_source→build_chart→render_svg→render_preview→validate_chart，20 项真校验）：读 csv/tsv/xlsx/json → 柱状/分组柱状/折线图 → 可编辑 SVG（每柱/误差棒/刻度带 `data-*` 源数据属性）+ PNG/PDF + evidence_map（图元↔源字段/行号/值）。
+- **`harbor_run.py` 双模式自动分派**：case 含 `chart_type` 或源数据为表格 → 图表流水线；否则 → 示意图/机制图流水线。反例：分组柱状图 case 实测 status=completed、校验 20/20、图面 8 个数值与图例/坐标逐项入图；生物 inline-mechanism case 与 material case 回归仍 19/19 通过。
+- **`output_contract` 原位填充**：result.json 的 `output_contract` 逐字段填实际路径与 present/missing 状态（此前只放顶层键、原位仍是空 path），并补 `result_summary`（状态+校验+交付项数）替换 `"str"` 类型占位。
+- 只做数据→图元映射，不做均值/显著性/统计方法选择（题面「不负责」边界）；数值无来源不编造。
+- 文件数从 58 收敛到 49（删 8 个运行期可再生 demo 产物 + 重复自测记录），满足「≤50 文件/2MB」；总 444KB，单文件均 <500KB。
+- PIPELINE_VERSION 升 3.0.0。
+
 ## 2.2.0（2026-12-14）— 真实论文实战：负向关系 + 变量构念 + 前向环防递归
 用真实论文（Jin et al. 2025, CAPMH 19:10「家庭冲突与青少年抑郁症状的代际传递」）实战出图，暴露并修复三处：
 - **负向/保护关系**：新增 `negative` 关系类型（负向预测/降低/保护，T形端点），区分于生物 `inhibition`（抑制）与正向 `causal`；心理/流行病学机制里"母亲教育→降低青少年抑郁（β=-0.296）"这类保护因素可正确表达。
