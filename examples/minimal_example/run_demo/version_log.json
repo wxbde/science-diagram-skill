@@ -1,0 +1,40 @@
+{
+  "pipeline_version": "2.0.0",
+  "case_id": "minimal-demo-01",
+  "source": "examples/minimal_example/material.md",
+  "source_sha256": "d19bf2de40dd42066d4dcd5422c4985184767519e69082959dab5fdbe24e7d1f",
+  "spec_sha256": "c9098d8ed2038127e5c847142ad238308a0b037592075468455868a8052ec2d4",
+  "svg_sha256": "e333d8b747f804d27569773a8b8d90edb96df940719dded1b8efdcd55c9daf61",
+  "script_sha256": {
+    "baseline_compare.py": "719159c052933fcf4cd51c13f191836838bb2e844c8d877b6f6076a0f587c08f",
+    "build_diagram.py": "e80576f88b65d1d27f0e82af42f99445e29d0f73ab0cd6a6fc8a362fe08838d1",
+    "common.py": "198510358194a655ffa34755a2a6a981d98592cd6b3714f1a61a7627e28a93a1",
+    "edit_diagram.py": "a84af913d3a32e1b367515324680d6d8706ed9fe6c416a985c4e4bdcb2c87aa0",
+    "extract_mechanism.py": "80a7842a8434090d124de97ccca9e41d581d5be8acb16611cfe1f0c5b1da78da",
+    "harbor_run.py": "48c2a9526b32c65b3654dd6c0f57faaca3060b08eccfdeff363d2331f216e083",
+    "render_preview.py": "1f25643d41d539a2344cb5b1ded57efd56558c919ffc2db9fa79a3f7033e4322",
+    "render_svg.py": "3ba7862c27fdc6cfbc85423fa2bffc51c54a5d8e2d8b5e5413f8d4637117b155",
+    "review_curate.py": "1ec3f13676573ce92fe1f076d38761e55cc91df59f87c7fbeebdcfdecc703e7c",
+    "run_pipeline.py": "25fc8f86235f47fd78d28e06017da2de73e17a8211b2ae2fc029343dfc117044",
+    "stability_test.py": "aace969913b90bd2501b0587dd069183ca16207fea3e1df57c7e3e5fd4a51fed",
+    "validate_diagram.py": "f81db738b90c5da8ecf14eb9707b2e054ed64ec88cb0f5c958b6db57331d209d"
+  },
+  "config_sha256": {
+    "compartments.json": "ebbc25a06a991857b6fe8094a2e6494005f37a81c9fe334d44742cd48058758c",
+    "interaction_map.json": "d39d5f96d4b6aafc3091ccdd3103e0267ef37dd0dbedabc5c084c62f16cf06ba",
+    "style_presets.json": "97ca807e1afab173aa0c99dabc921082d404980325c256b3eb09a125fe8b9116",
+    "synonyms.json": "cec8507e221d71ae4abb8e406610de757c8fb8157639031cc0b315ded4f1a86f"
+  },
+  "steps": [
+    "extract/load",
+    "build_diagram",
+    "edit(optional)",
+    "render_svg",
+    "render_preview",
+    "validate",
+    "evidence_map",
+    "baseline_compare(optional)"
+  ],
+  "elapsed_s": 0.74,
+  "finished_at": "2026-12-13T23:44:40+08:00"
+}
