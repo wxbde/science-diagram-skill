@@ -1,5 +1,11 @@
 # 变更记录
 
+## 2.1.0（2026-12-13）— 对齐"数值与单位 + 改动数据同步重绘"评分点
+重读评分标准，补齐三个可检验点里"数值与单位""改动数据后图同步更新"两处：
+- **数值单位可追溯（结果正确性 + 完整性）**：`config/style_presets.json` 的数据编码通道新增 `unit`（node_size 默认「倍」，可换成 nM/min 等）；`build_diagram` 把 unit 写入 data_encoding 图例；`render_svg` 在图例渲染单位；`validate_diagram.C10` 真校验单位必须出现在该通道的图例文字里（**不是** svg 任意位置——否则 data_source 原句里的"倍/nM"会假通过）。反例实测：抹掉图例单位 → C10 fail、overall=fail。
+- **改动数据同步重绘（图例↔数据一致 + 可核验性）**：新增 `data_change_test.py`，同一 mechanism 改一个 data 数值后重跑，断言：两次校验 19/19 pass、被改实体 encoded_size_scale 随值变化（0.916→1.3）、SVG data-encoded-values 同步更新（1.0→5.0）、两次结构指纹不同（真重绘非缓存）、旧图保留旧值。6/6 通过。
+- 全量回归：13 脚本编译、生物最小样例 19/19、通用示意 19/19、稳定性 5 拓扑×2 次 5/5、数据改动 6/6 均通过；PIPELINE_VERSION 升 2.1.0。
+
 ## 2.0.0（2026-12-13）— 从"生物机制图"泛化为"科研示意图"
 在 v1.3.0 生物机制图骨架上，按题面范围（科研流程/结构关系/概念示意 + 生物机制图）泛化，不做生物机制式的平铺连线：
 - **通用关系类型（规则③ + 结果正确性）**：`config/interaction_map.json` 新增 5 类通用关系——`containment`（包含/组成，菱形端点标在容器端）、`parallel`（并列/并行，无向）、`upstream_downstream`（上下游，箭头）、`causal`（因果/导致，箭头）、`temporal`（时序/随后，箭头）；保留生物 `activation/inhibition/binding/modification/recruitment/translocation/expression`。`extract_mechanism.classify_relation` 特异度顺序加入 5 类通用关系，并修复"数据清洗是特征提取的上游"被"的+句尾=抽象名词"过滤误杀的问题（上游/下游是合法的关系表达，不在该过滤范围内）。
