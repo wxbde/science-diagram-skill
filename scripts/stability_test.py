@@ -111,7 +111,16 @@ def cases() -> List[Dict[str, Any]]:
         ],
         "uncertainties": [],
     }
-    return [linear, branch, feedback, multi, general]
+    # 前向环拓扑：代际传递 A→B→C→A（无 feedback 标记），验证 build_diagram 防环不递归溢出
+    cyclic = {
+        "case_id": "stab-cyclic", "title": "前向环（循环传递）",
+        "entities": [E("A", "cytoplasm"), E("B", "cytoplasm"), E("C", "cytoplasm")],
+        "relations": [R("c1", "A", "B", "causal", "arrow", "causal"),
+                      R("c2", "B", "C", "causal", "arrow", "causal"),
+                      R("c3", "C", "A", "causal", "arrow", "causal")],
+        "uncertainties": ["A→B→C→A 为前向循环，主链取最长无重复路径"],
+    }
+    return [linear, branch, feedback, multi, general, cyclic]
 
 
 def spec_fingerprint(spec: Dict[str, Any]) -> str:
