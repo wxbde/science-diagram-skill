@@ -120,7 +120,29 @@ def cases() -> List[Dict[str, Any]]:
                       R("c3", "C", "A", "causal", "arrow", "causal")],
         "uncertainties": ["A→B→C→A 为前向循环，主链取最长无重复路径"],
     }
-    return [linear, branch, feedback, multi, general, cyclic]
+    # 层级/评分表拓扑：关系端点写短 id、实体用长中文 label（id≠label），
+    # 验证 build_diagram/validate 按 id 或 label 都能解析（此前只按 label 会把边全丢）。
+    hierarchy = {
+        "case_id": "stab-hierarchy", "title": "层级结构（id≠label 端点解析）",
+        "entities": [
+            {"id": "root", "label": "总览", "kind": "component", "species": "", "compartment": "维度", "transmembrane": False, "source_ref": "S: 总览"},
+            {"id": "d1", "label": "维度一", "kind": "component", "species": "", "compartment": "维度", "transmembrane": False, "source_ref": "S: 维度一"},
+            {"id": "d2", "label": "维度二", "kind": "component", "species": "", "compartment": "维度", "transmembrane": False, "source_ref": "S: 维度二"},
+            {"id": "i1", "label": "子项1", "kind": "step", "species": "", "compartment": "维度一", "transmembrane": False, "source_ref": "S: 子项1"},
+            {"id": "i2", "label": "子项2", "kind": "step", "species": "", "compartment": "维度一", "transmembrane": False, "source_ref": "S: 子项2"},
+            {"id": "i3", "label": "子项3", "kind": "step", "species": "", "compartment": "维度二", "transmembrane": False, "source_ref": "S: 子项3"},
+        ],
+        "relations": [
+            R("h1", "root", "d1", "containment", "diamond", "containment"),
+            R("h2", "root", "d2", "containment", "diamond", "containment"),
+            R("h3", "d1", "i1", "containment", "diamond", "containment"),
+            R("h4", "d1", "i2", "containment", "diamond", "containment"),
+            R("h5", "d2", "i3", "containment", "diamond", "containment"),
+            R("h6", "d1", "d2", "parallel", "none", "parallel"),
+        ],
+        "uncertainties": ["端点用 id 引用，label 用于显示"],
+    }
+    return [linear, branch, feedback, multi, general, cyclic, hierarchy]
 
 
 def spec_fingerprint(spec: Dict[str, Any]) -> str:
