@@ -182,6 +182,8 @@ def guess_kind(name: str) -> str:
         return "output"
     if any(k in low for k in ("方法", "技术", "method", "technique", "protocol")):
         return "method"
+    if any(k in low for k in ("因素", "变量", "构念", "指标", "因子", "factor", "construct", "variable")):
+        return "factor"
     # 生物回退
     if re.fullmatch(r"[A-Z][A-Z0-9\-]*", s) and len(s) >= 2:
         return "gene"
