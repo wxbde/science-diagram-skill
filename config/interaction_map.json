@@ -110,6 +110,15 @@
       "phrases": ["导致", "引起", "造成", "使得", "进而", "从而", "leads to", "causes", "results in", "gives rise to"],
       "keywords": ["导致", "引起", "造成", "使得", "进而", "从而", "lead to", "cause", "result in", "give rise"]
     },
+    "negative": {
+      "label_zh": "负向/保护",
+      "marker": "tbar",
+      "line_style": "solid",
+      "color_key": "negative",
+      "default_confidence": "medium",
+      "phrases": ["负向预测", "负相关", "降低", "减少", "保护", "negatively predicts", "protective", "reduces", "decreases"],
+      "keywords": ["负向", "负相关", "降低", "减少", "保护", "negative", "protective", "reduce", "decrease", "protect", "负向预测"]
+    },
     "temporal": {
       "label_zh": "时序/随后",
       "marker": "arrow",
