@@ -1,5 +1,12 @@
 # 变更记录
 
+## 3.1.0（2026-12-14）— 通用示意图层级端点解析 + own16rubric 层级实测 + 图表重绘验证
+- **修复 id≠label 时边被全丢的真 bug**：own16rubric 式层级图常见「短 id（d1）+ 中文长 label（实际效果（40））」不一致，而 `build_diagram` 只按 label 解析关系端点，导致 22 条边全被丢弃（C1 edges=0）。现 `_resolve_map` 把端点按 id 或 label 统一归一到 label，`_main_chain` 与 `build` 均支持；`validate_diagram.C18` 端点检查同步改为对 id∪label 集合。反例：层级案例修复前 validation=fail（edges=0），修复后 22 节点/25 边/2 图例（包含+并列）19/19 通过。
+- **own16rubric 层级结构实测**：5 维度 + 16 子项（containment 菱形 + parallel 并列），3 泳道（总览/维度/子项泳道）出图通过，证明案例 3（结构/层级）可覆盖。
+- **稳定性自测 6→7 拓扑**：新增 `stab-hierarchy`（id≠label 端点解析），防止该 bug 回归。
+- **图表数据改动重绘验证**：改 CSV 数值（18.7→25.0）+ 增行后重跑，SVG 指纹变化、图元数 6→8、新值入图旧值消失、validation 仍 pass——证明图表「改数据同步更新」。
+- PIPELINE_VERSION 升 3.1.0。
+
 ## 3.0.0（2026-12-14）— 补数据图表模式，覆盖题面 3 个固定案例
 题面三固定案例里「charts」用真实源数据（`chart_type=grouped_bar` + csv 源 + value_columns/error_column + 带单位 y_label），旧版只出关系图、无法覆盖，直接扣「实际效果」三分之一。本次并入独立数据图表流水线：
 - **新增 `chart/` 图表流水线**（复用已实证的图表脚本：read_source→build_chart→render_svg→render_preview→validate_chart，20 项真校验）：读 csv/tsv/xlsx/json → 柱状/分组柱状/折线图 → 可编辑 SVG（每柱/误差棒/刻度带 `data-*` 源数据属性）+ PNG/PDF + evidence_map（图元↔源字段/行号/值）。
