@@ -275,12 +275,14 @@ def render(spec: Dict[str, Any]) -> str:
                  (lx, cy, _esc(font), fs - 3))
     cy += 18
 
-    # 数据编码图例：视觉通道 -> 数据字段 + 值域（与图面 encoded_* 同源）
+    # 数据编码图例：视觉通道 -> 数据字段 + 值域 + 单位（与图面 encoded_* 同源）
     de_legend = spec.get("data_encoding", [])
     for enc in de_legend:
         rng = enc.get("range", [])
-        label = "%s：%s [%s–%s]" % (enc.get("label", enc.get("channel", "")),
-                                    enc.get("field", ""), rng[0] if rng else "", rng[1] if len(rng) > 1 else "")
+        unit = enc.get("unit", "")
+        unit_str = (" %s" % unit) if unit else ""
+        label = "%s：%s [%s–%s]%s" % (enc.get("label", enc.get("channel", "")),
+                                      enc.get("field", ""), rng[0] if rng else "", rng[1] if len(rng) > 1 else "", unit_str)
         parts.append('<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#374151" data-data-encoding="%s">%s</text>' %
                      (lx, cy, _esc(font), fs - 3, _esc(enc.get("channel", "")), _esc(label)))
         cy += 18
