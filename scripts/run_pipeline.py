@@ -34,7 +34,7 @@ from common import (  # noqa: E402
 )
 
 SCRIPTS = Path(__file__).resolve().parent
-PIPELINE_VERSION = "2.0.0"
+PIPELINE_VERSION = "2.1.0"
 
 
 def _py(script: str, args: List[str]) -> subprocess.CompletedProcess:
