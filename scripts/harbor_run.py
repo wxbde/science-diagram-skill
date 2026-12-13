@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""harbor_run.py — Playground/Harbor 评测运行时入口（科研示意图 Skill）。
+
+评测约定：输入 /input/case.json + task.md；工作 /app/work；产物 /app/output，
+其中 result.json 必须含 case_id 与 output_contract 全部字段。
+
+本脚本探测 case.json 的机制材料、mechanism、编辑指令与 output_contract：
+  - 优先用 case 内嵌 mechanism（entities/relations）或 mechanism 文件路径；
+  - 否则用材料文件路径（md/txt/json/pdf），交给 run_pipeline 规则抽取；
+  - 把可编辑 SVG / PNG / PDF / 证据映射 / 校验报告汇总到 out_dir，
+    并按 output_contract 逐字段填充路径与状态。
+case.json 结构无法识别时返回明确错误与已探测字段，由 Agent 按 SKILL.md 手动指定。
+
+用法：
+  python harbor_run.py --case-json /input/case.json --out-dir /app/output \
+      [--mechanism PATH] [--material PATH] [--case-id ID] [--instructions PATH]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import read_json, sha256_file, utc_now, write_json  # noqa: E402
+
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = Path(__file__).resolve().parent
+DATA_EXTS = {".csv", ".tsv", ".json", ".xlsx", ".xlsm", ".pdf", ".txt", ".md"}
+PATH_KEYS = (
+    "source", "source_file", "material", "material_path", "input", "input_path",
+    "file", "mechanism", "mechanism_file", "mechanism_path", "data", "data_file",
+    "paper", "paper_path", "article", "text", "text_path",
+)
+
+
+def _walk_strings(obj: Any) -> List[Tuple[str, str]]:
+    out: List[Tuple[str, str]] = []
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            out.extend(_walk_strings(v))
+            if isinstance(v, str):
+                out.append((str(k), v))
+            elif isinstance(v, dict):
+                for ik in ("path", "file", "filename", "file_path", "url"):
+                    if isinstance(v.get(ik), str):
+                        out.append(("%s.%s" % (k, ik), v[ik]))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            out.extend(_walk_strings(v))
+            if isinstance(v, str):
+                out.append(("[%d]" % i, v))
+    elif isinstance(obj, str):
+        out.append(("", obj))
+    return out
+
+
+def _looks_like_path(value: str) -> bool:
+    v = value.strip()
+    if not v:
+        return False
+    if v.startswith(("/", "./", "../", "C:", "D:", "file:")):
+        return True
+    return "/" in v or "\\" in v
+
+
+def _candidate_bases(value: str, case_file: Path) -> List[Path]:
+    v = value[5:] if value.strip().startswith("file:") else value.strip()
+    raw = Path(v).expanduser()
+    bases: List[Path] = []
+    if raw.is_absolute():
+        bases.append(raw)
+    elif _looks_like_path(v) or raw.suffix.lower() in DATA_EXTS:
+        bases.extend([(case_file.parent / raw).resolve(), raw.resolve(),
+                      (Path("/input") / raw).resolve(), (case_file.parent.parent / raw).resolve(),
+                      (SKILL_ROOT / raw).resolve(), (SKILL_ROOT.parent / raw).resolve(),
+                      (Path.cwd() / raw).resolve()])
+    seen, out = set(), []
+    for b in bases:
+        if str(b) not in seen:
+            seen.add(str(b))
+            out.append(b)
+    return out
+
+
+def _scan_directory(root: Path, sources: List[Path]) -> None:
+    if not root.is_dir():
+        return
+    try:
+        for p in sorted(root.rglob("*")):
+            if p.is_file() and p.suffix.lower() in DATA_EXTS and p.name != "case.json":
+                sources.append(p)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def probe_case(case: Dict[str, Any], case_file: Path) -> Dict[str, Any]:
+    case_id = case.get("case_id") or case.get("caseId") or case.get("id")
+    contract = case.get("output_contract") or case.get("outputContract") or {}
+    if not isinstance(contract, dict):
+        contract = {"value": contract}
+    strings = _walk_strings(case)
+    sources: List[Path] = []
+    for key, value in strings:
+        lk = key.lower()
+        for p in _candidate_bases(value, case_file):
+            if any(t in lk for t in PATH_KEYS) and p.suffix.lower() in DATA_EXTS and p.exists():
+                sources.append(p)
+    for _, value in strings:
+        for p in _candidate_bases(value, case_file):
+            if p.suffix.lower() in DATA_EXTS and p.exists() and p != case_file:
+                sources.append(p)
+    if not sources:
+        for root in (case_file.parent, Path("/input"), Path("/app/work")):
+            _scan_directory(root, sources)
+    seen, uniq = set(), []
+    for p in sources:
+        if str(p) not in seen:
+            seen.add(str(p))
+            uniq.append(str(p))
+    # 内嵌 mechanism 探测
+    inline_mech = None
+    for block in _containers(case):
+        if isinstance(block.get("mechanism"), dict) and block["mechanism"].get("entities"):
+            inline_mech = block["mechanism"]
+            break
+    return {
+        "case_id": str(case_id) if case_id is not None else None,
+        "output_contract": contract,
+        "source_candidates": uniq,
+        "inline_mechanism": inline_mech,
+        "probed_at": utc_now(),
+    }
+
+
+def _containers(case: Dict[str, Any]) -> List[Dict[str, Any]]:
+    blocks = [case]
+    for k in ("task", "input", "params", "request", "workorder", "work_order", "data"):
+        if isinstance(case.get(k), dict):
+            blocks.append(case[k])
+    return blocks
+
+
+def _extract_params(case: Dict[str, Any], case_file: Path) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for block in _containers(case):
+        if block.get("title"):
+            out["title"] = str(block["title"])
+        for key in ("mechanism", "mechanism_file", "mechanism_path"):
+            val = block.get(key)
+            if isinstance(val, str):
+                for p in _candidate_bases(val, case_file):
+                    if p.exists() and p.suffix.lower() == ".json":
+                        out["mechanism"] = str(p)
+                        break
+        for key in ("review_sheet", "review", "curation_sheet"):
+            val = block.get(key)
+            if isinstance(val, str):
+                for p in _candidate_bases(val, case_file):
+                    if p.exists():
+                        out[key] = str(p)
+                        break
+            elif isinstance(val, (dict, list)):
+                out[key] = val
+        for key in ("instructions", "edit_instructions", "edits"):
+            val = block.get(key)
+            if isinstance(val, str):
+                for p in _candidate_bases(val, case_file):
+                    if p.exists():
+                        out[key] = str(p)
+                        break
+            elif isinstance(val, (list, dict)):
+                out[key] = val
+    return out
+
+
+ARTIFACT_MAP = {
+    "editable_source": "figure.svg", "editable": "figure.svg", "svg": "figure.svg",
+    "source": "figure.svg", "vector": "figure.svg", "editable_file": "figure.svg",
+    "diagram": "figure.svg", "pathway": "figure.svg", "figure": "figure.svg",
+    "png": "render/figure.png", "preview": "render/figure.png", "preview_png": "render/figure.png",
+    "render": "render/figure.png", "rendered_png": "render/figure.png",
+    "pdf": "figure.pdf", "export_pdf": "figure.pdf", "rendered_pdf": "figure.pdf",
+    "evidence": "evidence_map.json", "evidence_map": "evidence_map.json",
+    "provenance": "evidence_map.json", "source_mapping": "evidence_map.json",
+    "mechanism": "mechanism.json", "diagram_spec": "diagram_spec.json", "spec": "diagram_spec.json",
+    "validation": "validation.json", "check": "validation.json", "self_check": "validation.json",
+    "verification": "verification.json", "export_report": "export_report.json",
+    "export_check": "export_report.json", "version_log": "version_log.json",
+    "edit_report": "edit_report.json", "revision_diff": "revision_diff.json",
+    "diff": "revision_diff.json", "versions": "revisions/", "snapshots": "revisions/",
+}
+
+
+def _infer_target(key: str, value: Any) -> Optional[str]:
+    lk = str(key).lower()
+    if lk in ARTIFACT_MAP:
+        return ARTIFACT_MAP[lk]
+    for token, target in (
+        ("svg", "figure.svg"), ("editable", "figure.svg"), ("vector", "figure.svg"),
+        ("diagram", "figure.svg"), ("pathway", "figure.svg"),
+        ("png", "render/figure.png"), ("preview", "render/figure.png"), ("render", "render/figure.png"),
+        ("pdf", "figure.pdf"), ("evidence", "evidence_map.json"), ("mapping", "evidence_map.json"),
+        ("provenance", "evidence_map.json"), ("mechanism", "mechanism.json"),
+        ("spec", "diagram_spec.json"), ("valid", "validation.json"), ("check", "validation.json"),
+        ("export", "export_report.json"), ("version", "version_log.json"),
+        ("diff", "revision_diff.json"), ("edit", "edit_report.json"), ("revis", "revisions/"),
+    ):
+        if token in lk:
+            return target
+    text = json.dumps(value, ensure_ascii=False).lower()
+    for suf, target in ((".svg", "figure.svg"), (".png", "render/figure.png"),
+                        (".pdf", "figure.pdf"), (".json", "evidence_map.json"), (".md", "version_log.json")):
+        if suf in text:
+            return target
+    return None
+
+
+def _fill_contract(contract: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
+    result: Dict[str, Any] = {}
+    def exists(t: str) -> bool:
+        return (out_dir / t).exists()
+    for key, value in contract.items():
+        target = _infer_target(key, value)
+        if isinstance(value, dict):
+            out = dict(value)
+            if target:
+                out["path"] = target
+                out["status"] = "present" if exists(target) else "missing"
+            result[key] = out
+        elif isinstance(value, str) and value.strip():
+            result[key] = target if target else value
+        else:
+            result[key] = value
+    for key, target in ARTIFACT_MAP.items():
+        if key not in result and exists(target):
+            result[key] = target
+    return result
+
+
+def _copy_artifacts(work_dir: Path, out_dir: Path) -> List[str]:
+    names = ("mechanism.json", "curation_log.json", "review_sheet.json",
+             "diagram_spec.json", "diagram_spec_edited.json", "figure.svg",
+             "figure.pdf", "export_report.json", "validation.json", "evidence_map.json",
+             "verification.json", "version_log.json", "run.log", "edit_report.json",
+             "revision_diff.json", "compare_report.json")
+    copied = []
+    for name in names:
+        src = work_dir / name
+        if src.exists():
+            shutil.copy2(src, out_dir / name)
+            copied.append(name)
+    for sub in ("render", "revisions"):
+        src = work_dir / sub
+        if src.is_dir():
+            dst = out_dir / sub
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst)
+            copied.append(sub + "/")
+    return copied
+
+
+def run(args: argparse.Namespace) -> Dict[str, Any]:
+    case_file = Path(args.case_json).resolve()
+    out_dir = Path(args.out_dir).resolve()
+    work_dir = Path(args.work_dir).resolve() if args.work_dir else out_dir / "_work"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    case = read_json(case_file, {}) or {}
+    if not isinstance(case, dict):
+        raise RuntimeError("case.json 顶层不是对象")
+    probe = probe_case(case, case_file)
+    write_json(out_dir / "case_probe.json", probe)
+    params = _extract_params(case, case_file)
+
+    case_id = args.case_id or probe["case_id"]
+    result: Dict[str, Any] = {
+        "case_id": case_id, "status": "running",
+        "output_contract": probe["output_contract"],
+        "sources": [], "uncertainty": [], "change_records": [],
+        "case_probe": str(out_dir / "case_probe.json"),
+        "created_at": utc_now(),
+    }
+
+    # 确定机制输入：命令行 > case 内嵌 > mechanism 文件 > 材料文件
+    mech_src = args.mechanism or params.get("mechanism")
+    material = args.material or (probe["source_candidates"][0] if probe["source_candidates"] else None)
+
+    # 内嵌 mechanism 落盘
+    if not mech_src and probe.get("inline_mechanism"):
+        mech_src = str(out_dir / "_inline_mechanism.json")
+        write_json(mech_src, probe["inline_mechanism"])
+
+    if not mech_src and not material:
+        result["status"] = "failed"
+        result["uncertainty"].append("未能识别机制输入：请用 --mechanism 或 --material 指定")
+        result["probed"] = probe
+        write_json(out_dir / "result.json", result)
+        raise FileNotFoundError("机制输入未识别：%s" % probe["source_candidates"])
+
+    sources = []
+    chosen = mech_src or material
+    sources.append({"kind": "mechanism" if mech_src else "material",
+                    "path": str(Path(chosen).resolve()), "sha256": sha256_file(chosen)})
+    sources.append({"kind": "case", "path": str(case_file), "sha256": sha256_file(case_file)})
+    result["sources"] = sources
+    result["input"] = {
+        "mechanism": mech_src, "material": material,
+        "case_id": case_id, "title": args.title or params.get("title"),
+    }
+
+    cmd = [sys.executable, str(SCRIPTS / "run_pipeline.py"),
+           "--out-dir", str(work_dir), "--case-id", str(case_id or "")]
+    if mech_src:
+        cmd += ["--mechanism", str(Path(mech_src).resolve())]
+    elif material:
+        cmd += ["--material", str(Path(material).resolve())]
+    if args.title or params.get("title"):
+        cmd += ["--title", str(args.title or params.get("title"))]
+
+    # 复核定稿工作表（LLM/Agent 科学判断写回通道）
+    review_sheet = args.review_sheet
+    if not review_sheet:
+        for k in ("review_sheet", "review", "curation_sheet"):
+            val = params.get(k)
+            if isinstance(val, str):
+                for p in _candidate_bases(val, case_file):
+                    if p.exists():
+                        review_sheet = str(p)
+                        break
+            elif isinstance(val, (dict, list)):
+                f = work_dir / "_case_review_sheet.json"
+                write_json(f, val)
+                review_sheet = str(f)
+                break
+    if review_sheet:
+        cmd += ["--review-sheet", str(Path(review_sheet).resolve())]
+        sources.append({"kind": "review_sheet", "path": str(Path(review_sheet).resolve()),
+                        "sha256": sha256_file(review_sheet)})
+
+    instr = args.instructions
+    if not instr:
+        for k in ("instructions", "edit_instructions", "edits"):
+            if params.get(k):
+                instr = params[k]
+                break
+    if isinstance(instr, (dict, list)):
+        f = work_dir / "_case_instructions.json"
+        write_json(f, instr)
+        instr = str(f)
+    if instr:
+        cmd += ["--instructions", str(Path(instr).resolve())]
+
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=880, check=False)
+        result["pipeline_returncode"] = proc.returncode
+        result["pipeline_stdout_tail"] = (proc.stdout or "")[-1400:]
+        result["pipeline_stderr_tail"] = (proc.stderr or "")[-1400:]
+    except Exception as e:  # noqa: BLE001
+        result["status"] = "failed"
+        result["uncertainty"].append("流水线执行异常：%s" % e)
+        write_json(out_dir / "result.json", result)
+        raise
+
+    copied = _copy_artifacts(work_dir, out_dir)
+    result["artifacts_copied"] = copied
+    result.update(_fill_contract(probe["output_contract"], out_dir))
+
+    verification = read_json(out_dir / "verification.json", {}) or {}
+    validation = read_json(out_dir / "validation.json", {}) or {}
+    result["verification_overall"] = verification.get("overall")
+    if validation.get("checks"):
+        failed = [c for c in validation["checks"] if c.get("status") == "fail"]
+        for c in failed:
+            result["uncertainty"].append("校验未过 %s: %s" % (c.get("check"), c.get("detail", "")[:160]))
+
+    if (out_dir / "curation_log.json").exists():
+        cl = read_json(out_dir / "curation_log.json", {}) or {}
+        result["curation"] = {"changes": len(cl.get("changes", [])), "stats": cl.get("stats", {})}
+        result["change_records"].append("curation_log.json（规则候选→LLM定稿逐条差异）")
+    for name, desc in (
+        ("evidence_map.json", "图元->实体/关系->材料证据映射（含来源哈希）"),
+        ("validation.json", "图例/线宽/端点/字体/图结构自洽与命名规范真校验（19项）"),
+        ("figure.svg", "可编辑矢量源（图元带 data-* 溯源属性）"),
+        ("version_log.json", "脚本/配置哈希与步骤耗时"),
+    ):
+        if (out_dir / name).exists():
+            result["change_records"].append(desc)
+    if (out_dir / "compare_report.json").exists():
+        result["change_records"].append("compare_report.json（naive基线 vs Skill 使用增益客观对照）")
+        cmp = read_json(out_dir / "compare_report.json", {}) or {}
+        result["quality_comparison"] = {"rows": len(cmp.get("rows", [])),
+                                        "improved": sum(1 for r in cmp.get("rows", []) if r.get("improved"))}
+    if (out_dir / "edit_report.json").exists():
+        ed = read_json(out_dir / "edit_report.json", {}) or {}
+        result["edit_applied"] = ed.get("applied", 0)
+        result["edit_rejected"] = ed.get("rejected", 0)
+        result["change_records"].append("edit_report.json / revision_diff.json / revisions/")
+
+    result["status"] = "completed" if (out_dir / "figure.svg").exists() else "partial"
+    if verification.get("overall") != "pass":
+        result["status"] = "partial"
+        result["uncertainty"].append("真校验未全部通过，交付标注为 partial")
+    write_json(out_dir / "result.json", result)
+    print("[harbor_run] status=%s case_id=%s verification=%s out=%s" %
+          (result["status"], case_id, verification.get("overall"), out_dir))
+    return result
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Harbor 运行时入口（科研示意图）")
+    ap.add_argument("--case-json", required=True)
+    ap.add_argument("--out-dir", required=True)
+    ap.add_argument("--work-dir")
+    ap.add_argument("--mechanism", help="手动指定审核后的 mechanism.json")
+    ap.add_argument("--material", help="手动指定机制材料文件")
+    ap.add_argument("--case-id")
+    ap.add_argument("--title")
+    ap.add_argument("--instructions", help="手动指定编辑指令 JSON")
+    ap.add_argument("--review-sheet", help="手动指定已填写的复核工作表（LLM 定稿通道）")
+    args = ap.parse_args(argv)
+    res = run(args)
+    return 0 if res["status"] == "completed" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
