@@ -313,6 +313,7 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
             de["node_size"]["field"] in n.get("encoded_fields", []) for n in nodes):
         c = de["node_size"]
         de_legend.append({"channel": "node_size", "field": c["field"],
+                          "unit": c.get("unit", ""),
                           "label": c.get("label_zh", "节点大小"),
                           "range": [c.get("min_value"), c.get("max_value")],
                           "scale": [c.get("min_scale"), c.get("max_scale")]})
@@ -320,6 +321,7 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
             de["node_color"]["field"] in n.get("encoded_fields", []) for n in nodes):
         c = de["node_color"]
         de_legend.append({"channel": "node_color", "field": c["field"],
+                          "unit": c.get("unit", ""),
                           "label": c.get("label_zh", "填充深浅"),
                           "range": [c.get("max_p"), c.get("min_p")],
                           "colors": [c.get("from_fill"), c.get("to_fill")]})
