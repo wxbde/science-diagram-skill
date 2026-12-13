@@ -213,11 +213,17 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
     # 任何被编码的字段都必须有 data_source，禁止无来源数值
     for miss in enc_report.get("missing_source", []):
         enc_bad.append("实体%s 编码字段%s无材料来源" % (miss["id"], miss["fields"]))
-    # 图例声明的通道，必须在 SVG 图例层有对应标注
+    # 图例声明的通道，必须在 SVG 图例层有对应标注；声明的单位也必须体现在该通道
+    # 的图例文字里（而非图面任意位置——data_source 原句里也可能含"倍/nM"等字符）。
     for enc in de_legend:
         ch = enc.get("channel", "")
         if ('data-data-encoding="%s"' % ch) not in svg:
             enc_bad.append("图例缺数据编码通道%s" % ch)
+        unit = enc.get("unit", "")
+        if unit:
+            m_enc = re.search(r'data-data-encoding="%s">([^<]*)<' % re.escape(ch), svg)
+            if not m_enc or unit not in m_enc.group(1):
+                enc_bad.append("数据编码字段%s 单位%s未在图例体现" % (enc.get("field", ch), unit))
     # 真检查：图例层所有文字的 y 必须在画布内（防止"图例写了却画到画布外"的假通过）
     canvas_h = float(spec.get("canvas", {}).get("height", 830))
     legend_block = re.search(r'<g id="layer_legend">(.*?)</g>', svg, re.S)
