@@ -56,13 +56,16 @@ def _main_chain(entities: List[Dict[str, Any]], relations: List[Dict[str, Any]])
             indeg[r["target"]] += 1
     pos = {l: i for i, l in enumerate(labels)}
 
-    def longest_from(start: str) -> List[str]:
-        # 记忆化 DFS，求以 start 开头的最长不重复路径
+    def longest_from(start: str, visited: frozenset = frozenset()) -> List[str]:
+        # 记忆化 DFS，求以 start 开头的最长不重复路径（visited 防环：代际传递
+        # 等机制会形成 A→B→C→A 的环，不能无限递归）
+        if start in visited:
+            return []
         best = [start]
         for nxt in sorted(succ.get(start, []), key=lambda l: pos[l]):
-            if nxt == start:
+            if nxt == start or nxt in visited:
                 continue
-            cand = [start] + longest_from(nxt)
+            cand = [start] + longest_from(nxt, visited | {start})
             if len(cand) > len(best):
                 best = cand
         return best
