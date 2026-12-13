@@ -1,6 +1,6 @@
 {
   "schema_version": "science-diagram/baseline-compare-1.1",
-  "generated_at": "2026-12-13T23:54:00+08:00",
+  "generated_at": "2026-12-14T00:08:08+08:00",
   "case_id": "minimal-demo-01",
   "baseline_note": "BASELINE 为脚本模拟的基础 Agent naive 平铺画法，非平台白板；用于客观对照方法能力差异。",
   "honesty_note": "本工具量化方法能力差异，作为增益可验证性证据；质量/效率增益最终得分由平台对照判定，本工具不伪造评分。",
