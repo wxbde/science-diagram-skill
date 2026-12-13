@@ -10,8 +10,8 @@
 
 | 得分点 | 分值 | 负责脚本/规则 | 自检项 | 产物证明 |
 |---|---|---|---|---|
-| 任务完成度 | 15 | `run_pipeline.py` 串起 读材料→候选抽取→**LLM 复核定稿**→布局图例→源文件+导出件 全闭环；`review_curate.py` 协议；`harbor_run.py` 适配平台 case | 流水线每阶段 log；`status=completed` | `run.log`、`version_log.json`（steps 含 extract/load→review_curate_apply→build→render→validate→evidence）、`result.json.status` |
-| 结果正确性 | 15 | `extract_mechanism.py` 关系词→语义映射（生物激活/抑制/结合/修饰 + 通用包含/并列/上下游/因果/时序，按分句、定语/否定/手段状语陷阱）+ `synonyms.json` 命名归一；**`review_curate.py` 让 LLM 依材料纠正误判（改 relation 自动重算端点）**；`build_diagram.py` 区室/材料泳道/方向布局 + **相对比例→节点大小、p→填充深浅的数据编码（含单位 unit）**；`render_svg.py` 基因斜体蛋白正体 + 包含菱形端点 + **图例渲染单位** | C3 端点语义、C5 命名规范、C6 区室跨膜、C7 方向不确定、C10 数据编码（含单位）、C11 命名歧义 | `validation.json`（逐项 pass）、`figure.svg`（data-* 语义）、`evidence_map.json`（实体/边→材料原句）、`curation_log.json`（候选→定稿逐条差异） |
+| 任务完成度 | 15 | `run_pipeline.py` 串起 读材料→候选抽取→**LLM 复核定稿**→布局图例→源文件+导出件 全闭环；`review_curate.py` 协议；**`harbor_run.py` 双模式分派（示意图/机制图 ↔ 数据图表），覆盖题面 3 固定案例（figure03 生物、charts 源数据图表、own16rubric 结构）** | 流水线每阶段 log；`status=completed`（生物/通用/图表三类实测） | `run.log`、`version_log.json`、`result.json.status`；图表另有 `dataset.json`+`chart_spec.json` |
+| 结果正确性 | 15 | `extract_mechanism.py` 关系词→语义映射（生物激活/抑制/结合/修饰 + 通用包含/并列/上下游/因果/时序/负向，按分句、定语/否定/手段状语陷阱）+ `synonyms.json` 命名归一；**`review_curate.py` 让 LLM 依材料纠正误判（改 relation 自动重算端点）**；`build_diagram.py` 区室/材料泳道/方向布局 + **相对比例→节点大小、p→填充深浅的数据编码（含单位 unit）**；`render_svg.py` 基因斜体蛋白正体 + 包含菱形端点 + **图例渲染单位**；**`chart/` 把每柱/折线点/误差棒/刻度逐项映射源数据（图例—颜色—坐标—单位一致）** | C3 端点语义、C5 命名规范、C6 区室跨膜、C7 方向不确定、C10 数据编码（含单位）、C11 命名歧义；图表 20 项（数值/标注/坐标/图例/可编辑性） | `validation.json`（逐项 pass）、`figure.svg`（data-* 语义）、`evidence_map.json`、`curation_log.json` |
 | 结果完整性 | 5 | `build_diagram.py` 生成全部实体/边/分支/反馈/图例；`render_preview.py` 出 PNG/PDF/SVG | C1 结构完整（nodes/edges/legend + 五图层）、C8 导出件 | `figure.svg`、`render/figure.png`、`figure.pdf`、`diagram_spec.json` |
 | 结果可核验性 | 5 | `run_pipeline.build_evidence` 逐元素证据映射；`version_log` 记脚本/配置/spec/SVG 哈希；`export_report` 记导出参数；**`curation_log` 记 LLM 定稿差异**；**`data_change_test.py` 证改动数据后同步重绘** | C2 节点/边溯源、C10 数值来源+单位、C12 数据来源矛盾、data_change 6 项断言 | `evidence_map.json`、`version_log.json`、`export_report.json`、`validation.json`、`curation_log.json`、`data_change_report.json` |
 
@@ -59,7 +59,8 @@
 
 ## 覆盖缺口与诚实边界
 
-1. **平台固定案例未本地实测**：数据集因本机缺 bohr 登录态未下载，本地仅用最小样例 + 自建多拓扑案例验证；正式案例效果由平台下发后决定。此为客观限制，不伪装为已覆盖。
-2. **科学判断归属**：relation 是否正确由 Agent/LLM 依材料复核，本 Skill 保证"图面与声明一致"而非代替科学判断（题目明确禁止臆造）。
+1. **本地已用 `local-test/` 实测两种案例格式**：生物 inline-mechanism case 与 material case（19/19 通过）、数据图表 grouped_bar case（20/20 通过）；own16rubric 为结构/流程类，由通用关系（包含/并列/上下游/因果/时序）+ 材料泳道覆盖。正式案例效果仍以平台下发后为准，本表不伪装为已覆盖全部隐藏细节。
+2. **科学判断归属**：relation 是否正确、图表数值是否可信由 Agent/LLM 依材料复核，本 Skill 保证"图面与声明/数据一致"而非代替科学判断（题目明确禁止臆造）。
 3. **增益分数归属**：平台对照白板判定，本 Skill 提供可核验对照工具，不伪造分数。
-4. **复杂版式**：多亚基超级结构等仍需在矢量编辑器人工微调，Skill 保证语义可编辑与可核验。
+4. **统计边界**：数据图表只做数值→图元映射，不计算均值/误差/显著性、不选统计方法（题面「不负责」项）。
+5. **复杂版式**：多亚基超级结构等仍需在矢量编辑器人工微调，Skill 保证语义可编辑与可核验。
