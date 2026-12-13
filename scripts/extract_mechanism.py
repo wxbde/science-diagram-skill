@@ -175,7 +175,7 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
     # "抑制 AKT 的活化"应判 inhibition 而非被句尾"活化"带成 activation。
     specificity = ["phosphorylation", "ubiquitination", "inhibition", "binding",
                    "recruitment", "translocation", "expression", "activation",
-                   "containment", "parallel", "upstream_downstream", "causal", "temporal"]
+                   "containment", "parallel", "upstream_downstream", "causal", "negative", "temporal"]
     keys = [k for k in specificity if k in imap.get("relations", {})]
     keys += [k for k in imap.get("relations", {}) if k not in keys and k != "unknown"]
     order = keys + ["unknown"]
