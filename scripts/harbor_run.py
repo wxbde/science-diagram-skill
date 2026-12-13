@@ -299,6 +299,10 @@ def _find_chart_type(case: Dict[str, Any]) -> Optional[str]:
 def _is_chart_case(case: Dict[str, Any], sources: List[Path]) -> bool:
     if _find_chart_type(case):
         return True
+    # 图表专属列约束键（label_column/value_columns/error_column）也是强信号
+    for block in _containers(case):
+        if any(block.get(k) is not None for k in ("value_columns", "label_column", "error_column", "columns")):
+            return True
     return any(str(s).lower().endswith((".csv", ".tsv", ".xlsx", ".xls")) for s in sources)
 
 
