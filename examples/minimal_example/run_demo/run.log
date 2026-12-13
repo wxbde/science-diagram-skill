@@ -38,3 +38,23 @@
 [2026-12-13T23:54:00+08:00] INFO  stage done in 0.10s
 [2026-12-13T23:54:00+08:00] INFO  === stage: baseline_compare ===
 [2026-12-13T23:54:00+08:00] INFO  stage done in 0.00s
+[2026-12-14T00:08:07+08:00] INFO  run logger initialized: D:\workbuddy\2026-12-09-15-27-39\science-diagram-skill\examples\minimal_example\run_demo\run.log
+[2026-12-14T00:08:07+08:00] INFO  pipeline_version=2.2.0
+[2026-12-14T00:08:07+08:00] INFO  === stage: load_mechanism ===
+[2026-12-14T00:08:08+08:00] INFO  build_diagram ok: [build_diagram] nodes=12 edges=11 lanes=4 -> D:\workbuddy\2026-12-09-15-27-39\science-diagram-skill\examples\minimal_example\run_demo\diagram_spec.json
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.12s
+[2026-12-14T00:08:08+08:00] INFO  === stage: build_diagram ===
+[2026-12-14T00:08:08+08:00] INFO  render_svg ok: [render_svg] bytes=25864 nodes=12 edges=11 -> D:\workbuddy\2026-12-09-15-27-39\science-diagram-skill\examples\minimal_example\run_demo\figure.svg
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.11s
+[2026-12-14T00:08:08+08:00] INFO  === stage: render_svg ===
+[2026-12-14T00:08:08+08:00] INFO  render_preview ok: [render_preview] png=2360x1660 dpi=300 font=C:\Windows\Fonts\msyh.ttc
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.29s
+[2026-12-14T00:08:08+08:00] INFO  === stage: render_preview ===
+[2026-12-14T00:08:08+08:00] INFO  validation overall=pass
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.13s
+[2026-12-14T00:08:08+08:00] INFO  === stage: validate_diagram ===
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.01s
+[2026-12-14T00:08:08+08:00] INFO  === stage: evidence_map ===
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.12s
+[2026-12-14T00:08:08+08:00] INFO  === stage: baseline_compare ===
+[2026-12-14T00:08:08+08:00] INFO  stage done in 0.00s
