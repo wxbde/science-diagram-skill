@@ -36,6 +36,23 @@ def _compartments() -> Dict[str, Any]:
     return read_json(SKILL_ROOT / "config" / "compartments.json", {})
 
 
+def _resolve_map(entities: List[Dict[str, Any]]) -> Dict[str, str]:
+    """关系端点归一映射：source/target 可写实体 id 或 label，统一归一到 label。
+
+    通用示意图常出现短 id（如 d1）与中文长 label（如「实际效果（40）」）不一致，
+    若只按 label 匹配会把边全部丢弃。返回 {id: label, label: label}。
+    """
+    m: Dict[str, str] = {}
+    for e in entities:
+        lid = str(e.get("id", "")).strip()
+        lab = str(e.get("label", "")).strip()
+        if lid:
+            m[lid] = lab or lid
+        if lab:
+            m[lab] = lab
+    return m
+
+
 def _main_chain(entities: List[Dict[str, Any]], relations: List[Dict[str, Any]]) -> List[str]:
     """求主通路（最长 forward 链），作为从左到右的主干列顺序。
 
@@ -47,13 +64,16 @@ def _main_chain(entities: List[Dict[str, Any]], relations: List[Dict[str, Any]])
     """
     labels = [e["label"] for e in entities]
     label_set = set(labels)
+    id_to_label = _resolve_map(entities)
     succ: Dict[str, List[str]] = {l: [] for l in labels}
     indeg: Dict[str, int] = {l: 0 for l in labels}
     for r in relations:
+        s = id_to_label.get(str(r.get("source", "")))
+        t = id_to_label.get(str(r.get("target", "")))
         if (r.get("direction") == "forward" and not r.get("feedback")
-                and r["source"] in label_set and r["target"] in label_set):
-            succ[r["source"]].append(r["target"])
-            indeg[r["target"]] += 1
+                and s in label_set and t in label_set):
+            succ[s].append(t)
+            indeg[t] += 1
     pos = {l: i for i, l in enumerate(labels)}
 
     def longest_from(start: str, visited: frozenset = frozenset()) -> List[str]:
@@ -228,7 +248,11 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
             "w": round(nw, 1), "h": round(nh, 1),
         })
 
-    pos = {n["label"]: n for n in nodes}
+    pos: Dict[str, Any] = {}
+    for n in nodes:
+        pos[n["label"]] = n
+        if n.get("id"):
+            pos[str(n["id"])] = n
     lane_index = {l: i for i, l in enumerate(used_lanes)}
 
     edges: List[Dict[str, Any]] = []
