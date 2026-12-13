@@ -243,12 +243,35 @@ def _fill_contract(contract: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
     return result
 
 
+def _fill_contract_in_place(result: Dict[str, Any], contract: Dict[str, Any], out_dir: Path) -> None:
+    """把 output_contract 字段填成实际路径/状态：原位只放原始契约键，顶层保留自动 artifact 键兼容。"""
+    filled = _fill_contract(contract, out_dir)
+    result["output_contract"] = {k: filled[k] for k in contract if k in filled}
+    result.update(filled)
+
+
+def _add_summary(result: Dict[str, Any]) -> None:
+    """生成结构化 result_summary（状态 + 真校验 + 产物），覆盖契约中的 'str' 类型占位。"""
+    st = {"completed": "完成", "partial": "部分完成", "failed": "失败"}.get(result.get("status", ""), result.get("status", ""))
+    bits = [st]
+    if result.get("verification_overall"):
+        bits.append("真校验 " + str(result["verification_overall"]))
+    if result.get("artifacts_copied"):
+        bits.append("交付 " + str(len(result["artifacts_copied"])) + " 项产物")
+    summary = "；".join(bits) + "。"
+    result["result_summary"] = summary
+    oc = result.get("output_contract")
+    if isinstance(oc, dict) and "result_summary" in oc:
+        oc["result_summary"] = summary
+
+
 def _copy_artifacts(work_dir: Path, out_dir: Path) -> List[str]:
     names = ("mechanism.json", "curation_log.json", "review_sheet.json",
-             "diagram_spec.json", "diagram_spec_edited.json", "figure.svg",
-             "figure.pdf", "export_report.json", "validation.json", "evidence_map.json",
-             "verification.json", "version_log.json", "run.log", "edit_report.json",
-             "revision_diff.json", "compare_report.json")
+             "diagram_spec.json", "diagram_spec_edited.json",
+             "dataset.json", "chart_spec.json", "deck_spec_edited.json",
+             "figure.svg", "figure.pdf", "export_report.json", "validation.json",
+             "evidence_map.json", "verification.json", "version_log.json", "run.log",
+             "edit_report.json", "revision_diff.json", "compare_report.json")
     copied = []
     for name in names:
         src = work_dir / name
@@ -264,6 +287,103 @@ def _copy_artifacts(work_dir: Path, out_dir: Path) -> List[str]:
             shutil.copytree(src, dst)
             copied.append(sub + "/")
     return copied
+
+
+def _find_chart_type(case: Dict[str, Any]) -> Optional[str]:
+    for block in _containers(case):
+        if block.get("chart_type") or block.get("chartType"):
+            return str(block.get("chart_type") or block.get("chartType"))
+    return None
+
+
+def _is_chart_case(case: Dict[str, Any], sources: List[Path]) -> bool:
+    if _find_chart_type(case):
+        return True
+    return any(str(s).lower().endswith((".csv", ".tsv", ".xlsx", ".xls")) for s in sources)
+
+
+def _extract_chart_params(case: Dict[str, Any]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for block in _containers(case):
+        for key in ("title", "x_label", "y_label", "xLabel", "yLabel", "label_column",
+                    "error_column", "style_preset"):
+            if block.get(key) is not None:
+                out[key.replace("Label", "_label")] = block[key]
+        for key in ("value_columns", "columns"):
+            if isinstance(block.get(key), list):
+                out["value_columns"] = [str(x) for x in block[key]]
+    return out
+
+
+def _run_chart_case(case: Dict[str, Any], case_file: Path, probe: Dict[str, Any],
+                    case_id: Optional[str], work_dir: Path, out_dir: Path,
+                    result: Dict[str, Any]) -> Dict[str, Any]:
+    """数据图表案例：chart_type + 表格源数据 → chart/run_pipeline.py。"""
+    source = probe["source_candidates"][0] if probe["source_candidates"] else None
+    if not source or not Path(source).exists():
+        result["status"] = "failed"
+        result["uncertainty"].append("未能识别源数据路径；请用 --source 指定实际文件")
+        result["probed"] = probe
+        write_json(out_dir / "result.json", result)
+        raise FileNotFoundError("源数据未识别：%s" % probe["source_candidates"])
+
+    chart_type = _find_chart_type(case) or "bar"
+    params = _extract_chart_params(case)
+    result["input"] = {"source": str(Path(source).resolve()),
+                       "chart_type": chart_type, "case_id": case_id}
+    result["sources"] = [
+        {"kind": "source_data", "path": str(Path(source).resolve()), "sha256": sha256_file(source)},
+        {"kind": "case", "path": str(case_file), "sha256": sha256_file(case_file)},
+    ]
+
+    cmd = [sys.executable, str(SKILL_ROOT / "chart" / "run_pipeline.py"),
+           "--source", str(Path(source).resolve()), "--out-dir", str(work_dir),
+           "--case-id", str(case_id or ""), "--chart-type", str(chart_type)]
+    for key, flag in (("title", "--title"), ("x_label", "--x-label"), ("y_label", "--y-label"),
+                      ("label_column", "--label-column"), ("error_column", "--error-column")):
+        if params.get(key):
+            cmd += [flag, str(params[key])]
+    if params.get("value_columns"):
+        cmd += ["--value-columns"] + [str(x) for x in params["value_columns"]]
+    if params.get("style_preset"):
+        cmd += ["--style-preset", str(params["style_preset"])]
+
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=880, check=False)
+        result["pipeline_returncode"] = proc.returncode
+        result["pipeline_stdout_tail"] = (proc.stdout or "")[-1400:]
+        result["pipeline_stderr_tail"] = (proc.stderr or "")[-1400:]
+    except Exception as e:  # noqa: BLE001
+        result["status"] = "failed"
+        result["uncertainty"].append("图表流水线执行异常：%s" % e)
+        write_json(out_dir / "result.json", result)
+        raise
+
+    copied = _copy_artifacts(work_dir, out_dir)
+    result["artifacts_copied"] = copied
+    _fill_contract_in_place(result, probe["output_contract"], out_dir)
+
+    verification = read_json(out_dir / "verification.json", {}) or {}
+    result["verification_overall"] = verification.get("overall")
+    for name, desc in (
+        ("evidence_map.json", "图元→源字段/行号证据映射"),
+        ("validation.json", "标注/数值/可编辑性真校验"),
+        ("figure.svg", "可编辑矢量源（图元带源数据属性）"),
+        ("compare_report.json", "使用增益客观对照"),
+    ):
+        if (out_dir / name).exists():
+            result["change_records"].append(desc)
+    if (out_dir / "edit_report.json").exists():
+        result["change_records"].append("edit_report.json / revision_diff.json / revisions/（按指令编辑）")
+
+    result["status"] = "completed" if (out_dir / "figure.svg").exists() else "partial"
+    if result["status"] != "completed":
+        result["uncertainty"].append("可编辑 SVG 未生成，交付不完整")
+    _add_summary(result)
+    write_json(out_dir / "result.json", result)
+    print("[harbor_run] chart status=%s case_id=%s verification=%s out=%s" %
+          (result["status"], case_id, verification.get("overall"), out_dir))
+    return result
 
 
 def run(args: argparse.Namespace) -> Dict[str, Any]:
@@ -288,6 +408,10 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         "case_probe": str(out_dir / "case_probe.json"),
         "created_at": utc_now(),
     }
+
+    # 图型分派：chart_type 或表格源数据 → 数据图表流水线；否则 → 示意图/机制图流水线
+    if _is_chart_case(case, probe["source_candidates"]):
+        return _run_chart_case(case, case_file, probe, case_id, work_dir, out_dir, result)
 
     # 确定机制输入：命令行 > case 内嵌 > mechanism 文件 > 材料文件
     mech_src = args.mechanism or params.get("mechanism")
@@ -371,7 +495,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
 
     copied = _copy_artifacts(work_dir, out_dir)
     result["artifacts_copied"] = copied
-    result.update(_fill_contract(probe["output_contract"], out_dir))
+    _fill_contract_in_place(result, probe["output_contract"], out_dir)
 
     verification = read_json(out_dir / "verification.json", {}) or {}
     validation = read_json(out_dir / "validation.json", {}) or {}
@@ -408,6 +532,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
     if verification.get("overall") != "pass":
         result["status"] = "partial"
         result["uncertainty"].append("真校验未全部通过，交付标注为 partial")
+    _add_summary(result)
     write_json(out_dir / "result.json", result)
     print("[harbor_run] status=%s case_id=%s verification=%s out=%s" %
           (result["status"], case_id, verification.get("overall"), out_dir))
