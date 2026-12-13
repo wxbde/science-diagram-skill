@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+<line x1="620.0" y1="300.0" x2="590.5255888325765" y2="410.0" stroke="#999" stroke-width="2"/>
+<line x1="590.5255888325765" y1="410.0" x2="510.0" y2="490.5255888325765" stroke="#999" stroke-width="2"/>
+<line x1="510.0" y1="490.5255888325765" x2="400.0" y2="520.0" stroke="#999" stroke-width="2"/>
+<line x1="400.0" y1="520.0" x2="290.00000000000006" y2="490.52558883257655" stroke="#999" stroke-width="2"/>
+<line x1="290.00000000000006" y1="490.52558883257655" x2="209.47441116742348" y2="410.0" stroke="#999" stroke-width="2"/>
+<line x1="209.47441116742348" y1="410.0" x2="180.0" y2="300.0" stroke="#999" stroke-width="2"/>
+<line x1="180.0" y1="300.0" x2="209.47441116742345" y2="190.00000000000006" stroke="#999" stroke-width="2"/>
+<line x1="209.47441116742345" y1="190.00000000000006" x2="289.9999999999999" y2="109.47441116742354" stroke="#999" stroke-width="2"/>
+<line x1="289.9999999999999" y1="109.47441116742354" x2="399.99999999999994" y2="80.0" stroke="#999" stroke-width="2"/>
+<line x1="510.0" y1="109.47441116742351" x2="590.5255888325764" y2="189.9999999999999" stroke="#999" stroke-width="2"/>
+<line x1="180.0" y1="300.0" x2="209.47441116742345" y2="190.00000000000006" stroke="#999" stroke-width="2"/>
+<circle cx="620.0" cy="300.0" r="18" fill="#ddd"/>
+<text x="620.0" y="304.0" text-anchor="middle">EGF</text>
+<circle cx="590.5255888325765" cy="410.0" r="18" fill="#ddd"/>
+<text x="590.5255888325765" y="414.0" text-anchor="middle">EGFR</text>
+<circle cx="510.0" cy="490.5255888325765" r="18" fill="#ddd"/>
+<text x="510.0" y="494.5255888325765" text-anchor="middle">GRB2</text>
+<circle cx="400.0" cy="520.0" r="18" fill="#ddd"/>
+<text x="400.0" y="524.0" text-anchor="middle">SOS</text>
+<circle cx="290.00000000000006" cy="490.52558883257655" r="18" fill="#ddd"/>
+<text x="290.00000000000006" y="494.52558883257655" text-anchor="middle">RAS</text>
+<circle cx="209.47441116742348" cy="410.0" r="18" fill="#ddd"/>
+<text x="209.47441116742348" y="414.0" text-anchor="middle">RAF</text>
+<circle cx="180.0" cy="300.0" r="18" fill="#ddd"/>
+<text x="180.0" y="304.0" text-anchor="middle">MEK</text>
+<circle cx="209.47441116742345" cy="190.00000000000006" r="18" fill="#ddd"/>
+<text x="209.47441116742345" y="194.00000000000006" text-anchor="middle">ERK</text>
+<circle cx="289.9999999999999" cy="109.47441116742354" r="18" fill="#ddd"/>
+<text x="289.9999999999999" y="113.47441116742354" text-anchor="middle">ELK1</text>
+<circle cx="399.99999999999994" cy="80.0" r="18" fill="#ddd"/>
+<text x="399.99999999999994" y="84.0" text-anchor="middle">FOS</text>
+<circle cx="510.0" cy="109.47441116742351" r="18" fill="#ddd"/>
+<text x="510.0" y="113.47441116742351" text-anchor="middle">PTEN</text>
+<circle cx="590.5255888325764" cy="189.9999999999999" r="18" fill="#ddd"/>
+<text x="590.5255888325764" y="193.9999999999999" text-anchor="middle">AKT</text>
+</svg>
