@@ -63,7 +63,27 @@ def write_text(path: str | Path, text: str) -> Path:
 
 
 def read_text(path: str | Path) -> str:
-    return Path(path).read_text(encoding="utf-8", errors="replace")
+    p = Path(path)
+    if p.suffix.lower() == ".pdf":
+        # 优先 PyMuPDF；缺失时回退 pdftotext（平台提供 pdf-text-tool，本机有 pdftotext）
+        fitz, _ = get_pymupdf()
+        if fitz is not None:
+            try:
+                doc = fitz.open(str(p))
+                text = "\n".join(page.get_text() for page in doc)
+                doc.close()
+                return text
+            except Exception:  # noqa: BLE001
+                pass
+        import subprocess
+        try:
+            r = subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True, timeout=120)
+            if r.returncode == 0 and (r.stdout or "").strip():
+                return r.stdout
+        except Exception:  # noqa: BLE001
+            pass
+        raise RuntimeError("无法解析 PDF（缺 PyMuPDF 与 pdftotext）：%s" % p)
+    return p.read_text(encoding="utf-8", errors="replace")
 
 
 def utc_now() -> str:
