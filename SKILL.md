@@ -1,6 +1,6 @@
 ---
 name: science-diagram-skill
-description: 依据科研材料生成可编辑、可溯源、图例自洽的示意图——涵盖科研流程、结构关系、概念/机制图（包含/并列/上下游/因果/时序等通用关系，以及生物机制图的激活/抑制/结合等关系），输出分层 SVG 源文件 + PNG/PDF 导出件 + 证据链。当任务要求把实验流程、模块结构、层级关系、因果/时序链条或生物通路画成可继续编辑的科研图稿，并保留可编辑来源与证据时使用。
+description: 依据科研材料生成可编辑、可溯源、图例自洽的科研图——涵盖科研流程、结构关系、概念/机制图（包含/并列/上下游/因果/时序等通用关系，以及生物机制图的激活/抑制/结合等关系）与数据图表（柱状图/折线图，图元与坐标逐项映射源数据、图例与颜色一致、改数据可重绘），输出分层 SVG 源文件 + PNG/PDF 导出件 + 证据链。当任务要求把实验流程、模块结构、层级关系、因果/时序链条、生物通路或数据表画成可继续编辑的科研图稿，并保留可编辑来源与证据时使用。
 ---
 
 # 科研示意图生成与编辑 Skill
@@ -11,8 +11,8 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的示�
 
 ## 何时使用 / 不适用
 
-适用：依据材料画科研流程、结构关系、概念/机制示意图、流程图、生物通路图；编辑已有图（改标签/线型/配色，不改科学事实）；要求 SVG/draw.io 等可编辑源 + PNG/PDF 导出 + 证据链。
-不适用：统计图表的数值计算与统计方法选择、海报封面等版式设计、艺术插画与图像美化、论文正文写作与文献综述（由相邻课题承担）。本 Skill 只对图形中的科学内容表达、布局、可编辑性和导出质量负责。
+适用：依据材料画科研流程、结构关系、概念/机制示意图、流程图、生物通路图；**数据图表（分组柱状图/柱状图/折线图等，把源数据逐项映射到图元与坐标，图例—颜色—坐标—单位一致，支持改数据重绘）**；编辑已有图（改标签/线型/配色，不改科学事实）；要求 SVG/draw.io 等可编辑源 + PNG/PDF 导出 + 证据链。
+不适用：**统计图表的数值计算与统计方法选择**（均值/误差/显著性检验等由材料或统计工具给出，本 Skill 只把既有数值如实映射成图）、海报封面等版式设计、艺术插画与图像美化、论文正文写作与文献综述（由相邻课题承担）。本 Skill 只对图形中的科学内容表达、数据映射、布局、可编辑性和导出质量负责。
 
 ## 五个方向的硬规则
 
@@ -126,11 +126,24 @@ python scripts/edit_diagram.py --spec diagram_spec.json --instructions edits.jso
 允许的编辑：rename_label / set_relation_style / set_node_style / set_legend_label / hide_legend_item / set_title / set_note / set_display_language / relayout。
 **禁止**：改 relation / kind / compartment / species / confidence / source / 数值——这些是科学事实，须回到材料核实，指令会被拒绝并记入 edit_report.rejected。
 
+### 数据图表模式（柱状图/折线图，源数据 → 可编辑图）
+当 case/材料给出**表格源数据 + 图型约束**（如 `chart_type=grouped_bar`、`label_column`、`value_columns`、`error_column`、带单位的 `y_label`）时，走图表流水线：
+```bash
+python chart/run_pipeline.py --source data.csv --chart-type grouped_bar \
+  --label-column 分组 --value-columns 处理组 对照组 --error-column 误差 \
+  --title "基因型相对表达量" --x-label 分组 --y-label "相对表达量（%）" \
+  --out-dir /app/output --case-id <id>
+```
+产物：`figure.svg`（可编辑源，每个柱/误差棒/刻度带 `data-*` 源数据属性）、`render/figure.png`、`figure.pdf`、`dataset.json`（读入的行列数据）、`chart_spec.json`、`evidence_map.json`（图元↔源字段/行号/值）、`validation.json`、`export_report.json`。
+- **只做映射不做统计**：柱高/折线点/误差棒直接取自源数据列与误差列，不计算均值、不做显著性检验、不选统计方法；源数据里没有的值不编造。
+- **图例—颜色—坐标—单位逐项一致**：每个 value_column 对应一个图例项与一种颜色（来自 `chart/config/style_presets.json`），轴标签含单位，校验逐项核对图面数值、坐标刻度、图例与源数据；`chart/run_pipeline.py` 重跑即按新数据重绘。
+- 编辑规则与示意图一致：`chart/` 流水线同样生成版本链与 diff；改数据列的**数值**属于科学事实，须回到源数据，指令不改数值。
+
 ### Harbor 评测入口
 ```bash
 python scripts/harbor_run.py --case-json /input/case.json --out-dir /app/output
 ```
-自动探测 case.json 的机制材料、内嵌 mechanism、编辑指令与 output_contract，填 `result.json`（含 case_id、state、sources、uncertainty、change_records，以及 output_contract 每个字段的路径与状态）。
+自动探测 case.json 的类型并分派：含 `chart_type` 或源数据为表格（csv/tsv/xlsx）→ 数据图表流水线；否则 → 示意图/机制图流水线。随后探测内嵌 mechanism、编辑指令与 output_contract，填 `result.json`（含 case_id、status、sources、uncertainty、change_records，以及 output_contract 每个字段的实际路径与状态）。
 
 ## 输入输出契约
 
