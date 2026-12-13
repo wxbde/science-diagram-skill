@@ -18,7 +18,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的示�
 
 ### 1. 实体与命名规范
 - 每个实体必须有：`label`（主名）、`kind`、`species`（生物实体用，如 hsa/mmu，无则空）、`source_ref`（材料原句）。
-  `kind` 分两类：生物 `gene/protein/complex/cell_type/compartment/small_molecule`；通用 `process/step/stage/task/decision/component/material/input/output/method/result`（形状/配色见 `config/style_presets.json`）。流程/结构图用通用 kind，不要写成生物实体。
+  `kind` 分两类：生物 `gene/protein/complex/cell_type/compartment/small_molecule`；通用 `process/step/stage/task/decision/component/material/input/output/method/result/factor`（形状/配色见 `config/style_presets.json`）。流程/结构图用通用 kind，不要写成生物实体；心理/社会/流行病学机制里的变量（风险因素、保护因素、结局构念）用 `factor`。
 - **基因与蛋白区分**：基因全大写（`TP53`）在 SVG 中斜体；蛋白首字母大写（`p53`、`Ras`）正体。`kind=gene` 自动斜体，`kind=protein` 不斜体。
 - **同义名/旧名归一**：物种前缀（`hsa:EGFR`）只作显示前缀，主名归入 `label`，原写法进 `synonyms`；同一实体只出现一次（去重合并不改 kind）。
 - **复合物与家族成员**：复合物用 `kind=complex`（圆角矩形），家族成员各自成实体，不把家族当单个节点。
@@ -46,6 +46,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的示�
 | 并列/并行/同时 | parallel | 无向 |
 | 上游/下游/先于 | upstream_downstream | 箭头 |
 | 导致/引起/进而/从而 | causal | 箭头 |
+| 负向预测/降低/保护 | negative | T形端点（负向） |
 | 然后/随后/接着/继而 | temporal | 箭头 |
 | **判不出** | **unknown** | **虚线 + 灰端点 + 图例"待确认"** |
 
