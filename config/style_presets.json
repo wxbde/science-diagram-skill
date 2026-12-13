@@ -71,11 +71,12 @@
     "unknown": "关系待确认"
   },
   "data_encoding": {
-    "description": "数值数据到视觉通道的映射。图例由此配置生成，图元按解析出的 encoded_* 值绘制，校验脚本逐节点核对图例-图面-数据三者一致。所有被编码的数值必须带 data_source（材料原句），否则校验判 fail。",
+    "description": "数值数据到视觉通道的映射（相对比例→节点大小，p值→填充深浅）。图例由此配置生成，图元按解析出的 encoded_* 值绘制，校验脚本逐节点核对图例-图面-数据三者一致。所有被编码的数值必须带 data_source（材料原句），且字段单位（unit）须在图例体现，否则校验判 fail。字段名与单位均可按材料更换（如 concentration + nM、time + min、abundance + 倍）。",
     "node_size": {
       "field": "expression",
+      "unit": "倍",
       "enabled": true,
-      "label_zh": "节点大小＝表达量",
+      "label_zh": "节点大小＝相对比例",
       "min_value": 0.0,
       "max_value": 5.0,
       "min_scale": 0.82,
@@ -83,6 +84,7 @@
     },
     "node_color": {
       "field": "significance",
+      "unit": "",
       "enabled": true,
       "label_zh": "填充深浅＝显著性（p 值越小越深）",
       "max_p": 0.05,
@@ -93,8 +95,10 @@
     "rules": [
       "只有 mechanism.entities[].data 中出现的字段才被编码；没有数据的节点用 kind 默认填充与基准尺寸，不臆造数值。",
       "每个被编码的字段必须在 data_source 中给出材料原句；禁数值无来源。",
-      "图例列出实际启用的编码通道及其值域；图面用 encoded_size_scale / encoded_fill 绘制。",
-      "节点大小缩放上限受列宽约束，不得重叠相邻节点；超出值域的数据夹到边界并在 uncertainties 标注。"
+      "每个被编码字段的单位（unit）必须在图例体现；无量纲（如 p 值、倍数可写倍）也要在图例明示或留空并在 source 中说明。",
+      "图例列出实际启用的编码通道、值域与单位；图面用 encoded_size_scale / encoded_fill 绘制。",
+      "节点大小缩放上限受列宽约束，不得重叠相邻节点；超出值域的数据夹到边界并在 uncertainties 标注。",
+      "改动 data 数值后重跑流水线即可同步重绘：图例值域、encoded_* 值、节点尺寸/填充随数据更新（data_change_test.py 验证）。"
     ]
   }
 }
