@@ -1,0 +1,7 @@
+[
+  {"action": "rename_label", "id": "EGFR", "display_name": "EGFR (ErbB1)"},
+  {"action": "set_title", "title": "示例：EGF–MAPK 信号通路（编辑演示）"},
+  {"action": "set_relation_style", "id": "e006", "line_style": "dashed"},
+  {"action": "set_relation", "id": "e004", "relation": "inhibition"},
+  {"action": "set_value", "id": "e005", "value": 99}
+]
