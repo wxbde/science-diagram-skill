@@ -1,0 +1,34 @@
+{
+  "schema_version": "bio-pathway/synonyms-1.0",
+  "description": "权威别名/旧名/家族归一建议。仅对明确同物异名做保守归一，并保留 aliases；绝不跨 gene/protein 强行合并（p53 蛋白与 TP53 基因是两个实体）。归一为建议，最终由 Agent 在复核工作表确认。",
+  "rules": [
+    {"canonical": "EGFR", "aliases": ["ERBB1", "HER1", "erbB1"], "kind": "protein", "note": "表皮生长因子受体，旧名 ERBB1/HER1"},
+    {"canonical": "ERK2", "aliases": ["MAPK1", "p42MAPK"], "kind": "protein", "note": "ERK2 蛋白与 MAPK1 基因需按 kind 区分，此处 canonical 指蛋白"},
+    {"canonical": "MEK1", "aliases": ["MAP2K1"], "kind": "protein", "note": "MEK1 蛋白 / MAP2K1 基因按 kind 区分"},
+    {"canonical": "STAT1", "aliases": ["STAT1alpha", "STAT1α"], "kind": "protein", "note": "STAT1 异构体旧名"},
+    {"canonical": "JAK1", "aliases": ["JAK1a"], "kind": "protein", "note": "JAK 家族成员"},
+    {"canonical": "TP53", "aliases": ["P53", "TRP53"], "kind": "gene", "note": "TP53 为基因（斜体）；p53 为蛋白（正体），不可混写"},
+    {"canonical": "AKT1", "aliases": ["PKB", "AKT"], "kind": "gene", "note": "AKT1 基因 / AKT 蛋白按 kind 区分"},
+    {"canonical": "MTOR", "aliases": ["FRAP1", "RAFT1"], "kind": "gene", "note": "mTOR 旧名 FRAP1/RAFT1"},
+    {"canonical": "VEGFA", "aliases": ["VEGF", "VPF"], "kind": "gene", "note": "VEGF 家族主成员旧名"},
+    {"canonical": "IL6", "aliases": ["IL-6", "INTERLEUKIN-6"], "kind": "gene", "note": "白介素-6"}
+  ],
+  "species_prefixes": {
+    "hsa": "Homo sapiens（人）",
+    "mmu": "Mus musculus（小鼠）",
+    "rno": "Rattus norvegicus（大鼠）",
+    "dme": "Drosophila melanogaster（果蝇）",
+    "cel": "Caenorhabditis elegans（线虫）",
+    "sce": "Saccharomyces cerevisiae（酵母）"
+  },
+  "case_rules": [
+    {"pattern": "gene_upper", "kind": "gene", "note": "全大写无物种前缀且上下文为基因/转录 → gene，SVG 斜体"},
+    {"pattern": "protein_title", "kind": "protein", "note": "首字母大写其余小写（Ras、p53）→ protein，正体"},
+    {"pattern": "complex_suffix", "kind": "complex", "note": "含 complex/复合物 或 多亚基命名 → complex"}
+  ],
+  "ambiguity_watch": [
+    "同名基因与蛋白（TP53 vs p53、AKT1 vs AKT）：必须靠 kind + species 区分，缺一即记 uncertainty",
+    "家族名 vs 成员名（MAPK vs ERK2、JAK vs JAK1）：家族不画成单节点，除非材料明确指家族整体",
+    "旧名沿用（ERBB1/HER1/FRAP1）：归一到 canonical 并把旧名存入 aliases，不新增节点"
+  ]
+}
