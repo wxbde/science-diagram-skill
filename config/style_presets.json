@@ -1,0 +1,100 @@
+{
+  "schema_version": "bio-pathway/style-1.0",
+  "description": "配色与端点样式预设。图例颜色由此表生成，图元颜色按 relation 的 color_key 取用，保证图例-图面-数据三者一致（校验脚本会逐边核对）。",
+  "figure_width": 1180,
+  "figure_height": 830,
+  "font_family": "Microsoft YaHei, SimHei, Noto Sans CJK SC, Arial, sans-serif",
+  "font_size": 15,
+  "background": "#FFFFFF",
+  "foreground": "#1A1A1A",
+  "lane_alt_bg": "#F7F9FB",
+  "lane_border": "#D5DCE3",
+  "node": {
+    "gene": {"shape": "ellipse", "italic": true, "fill": "#EAF2FB", "stroke": "#2E6F9E"},
+    "protein": {"shape": "ellipse", "italic": false, "fill": "#FDEDEA", "stroke": "#C6533F"},
+    "complex": {"shape": "rounded_rect", "italic": false, "fill": "#EFE9F7", "stroke": "#7B5EA7"},
+    "cell_type": {"shape": "rect", "italic": false, "fill": "#E9F5EC", "stroke": "#3F8F57"},
+    "compartment": {"shape": "rect", "italic": false, "fill": "#F1F1F1", "stroke": "#777777"},
+    "small_molecule": {"shape": "diamond", "italic": false, "fill": "#FFF6DA", "stroke": "#B8901F"},
+    "process": {"shape": "rounded_rect", "italic": false, "fill": "#EAF2FB", "stroke": "#2E6F9E"},
+    "step": {"shape": "rounded_rect", "italic": false, "fill": "#EAF2FB", "stroke": "#2E6F9E"},
+    "stage": {"shape": "rect", "italic": false, "fill": "#E9F5EC", "stroke": "#3F8F57"},
+    "task": {"shape": "rect", "italic": false, "fill": "#E9F5EC", "stroke": "#3F8F57"},
+    "decision": {"shape": "diamond", "italic": false, "fill": "#FFF6DA", "stroke": "#B8901F"},
+    "component": {"shape": "rect", "italic": false, "fill": "#F1F1F1", "stroke": "#777777"},
+    "material": {"shape": "ellipse", "italic": false, "fill": "#FDEDEA", "stroke": "#C6533F"},
+    "input": {"shape": "ellipse", "italic": false, "fill": "#EAF2FB", "stroke": "#2E6F9E"},
+    "output": {"shape": "ellipse", "italic": false, "fill": "#E9F5EC", "stroke": "#3F8F57"},
+    "method": {"shape": "rect", "italic": false, "fill": "#EFE9F7", "stroke": "#7B5EA7"},
+    "result": {"shape": "ellipse", "italic": false, "fill": "#FFF6DA", "stroke": "#B8901F"}
+  },
+  "edge_colors": {
+    "activation": "#2E6F9E",
+    "inhibition": "#C0392B",
+    "binding": "#6B7280",
+    "modification": "#8E44AD",
+    "recruitment": "#D07A19",
+    "translocation": "#168A80",
+    "expression": "#2E6F9E",
+    "containment": "#7B5EA7",
+    "parallel": "#B08A3E",
+    "upstream_downstream": "#1F7A8C",
+    "causal": "#C44536",
+    "temporal": "#5E7CE2",
+    "unknown": "#9AA0A6"
+  },
+  "line_width": {
+    "base": 2.0,
+    "high_confidence": 2.6,
+    "low_confidence": 1.2,
+    "feedback": 1.4
+  },
+  "marker_size": 9,
+  "legend": {
+    "enabled": true,
+    "columns": 3,
+    "title_zh": "图例"
+  },
+  "legend_map": {
+    "activation": "激活/促进",
+    "inhibition": "抑制",
+    "binding": "结合",
+    "modification": "修饰（磷酸化/泛素化）",
+    "recruitment": "募集",
+    "translocation": "转位",
+    "expression": "表达调控",
+    "containment": "包含/组成",
+    "parallel": "并列/并行",
+    "upstream_downstream": "上下游",
+    "causal": "因果/导致",
+    "temporal": "时序/随后",
+    "unknown": "关系待确认"
+  },
+  "data_encoding": {
+    "description": "数值数据到视觉通道的映射。图例由此配置生成，图元按解析出的 encoded_* 值绘制，校验脚本逐节点核对图例-图面-数据三者一致。所有被编码的数值必须带 data_source（材料原句），否则校验判 fail。",
+    "node_size": {
+      "field": "expression",
+      "enabled": true,
+      "label_zh": "节点大小＝表达量",
+      "min_value": 0.0,
+      "max_value": 5.0,
+      "min_scale": 0.82,
+      "max_scale": 1.30
+    },
+    "node_color": {
+      "field": "significance",
+      "enabled": true,
+      "label_zh": "填充深浅＝显著性（p 值越小越深）",
+      "max_p": 0.05,
+      "min_p": 0.001,
+      "from_fill": "#FDEDEA",
+      "to_fill": "#C0392B"
+    },
+    "rules": [
+      "只有 mechanism.entities[].data 中出现的字段才被编码；没有数据的节点用 kind 默认填充与基准尺寸，不臆造数值。",
+      "每个被编码的字段必须在 data_source 中给出材料原句；禁数值无来源。",
+      "图例列出实际启用的编码通道及其值域；图面用 encoded_size_scale / encoded_fill 绘制。",
+      "节点大小缩放上限受列宽约束，不得重叠相邻节点；超出值域的数据夹到边界并在 uncertainties 标注。"
+    ]
+  }
+}
