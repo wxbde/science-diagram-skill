@@ -1,6 +1,6 @@
 {
   "schema_version": "science-diagram/diagram-1.0",
-  "built_at": "2026-12-13T23:44:40+08:00",
+  "built_at": "2026-12-13T23:54:00+08:00",
   "case_id": "minimal-demo-01",
   "title": "示例：EGF–MAPK 信号通路（教学示意）",
   "source": "examples/minimal_example/material.md",
