@@ -38,7 +38,7 @@
 | 得分点 | 分值 | 负责脚本/规则 | 自检项 | 产物证明 |
 |---|---|---|---|---|
 | 调用与易用性 | 3 | `SKILL.md` frontmatter(name/description) 写清触发条件；调用流程与示例 | 按说明能否独立跑通最小样例 | `SKILL.md`、`docs/usage.md`、`examples/minimal_example/README.md` |
-| 运行稳定性 | 4 | `build_diagram.py` 确定性的全局列布局 | `stability_test.py` 5 拓扑（4 生物 + 1 通用流程/材料泳道）×2 次，校验pass+可编辑+重复指纹一致 | `stability_report.json`（5/5 通过） |
+| 运行稳定性 | 4 | `build_diagram.py` 确定性的全局列布局（含前向环防递归） | `stability_test.py` 6 拓扑（4 生物 + 通用流程/材料泳道 + 前向环）×2 次，校验pass+可编辑+重复指纹一致 | `stability_report.json`（6/6 通过） |
 | 异常处理 | 3 | 六类均已落地：缺方向 C7、**同名基因/蛋白 C11**、**数据矛盾 C12**、字体 C8/C17、导出失败 partial、**元素过多/重叠 C13** + 悬空边/重复ID C18 + `edit_diagram.py` 拒绝改科学事实 | 缺方向/歧义/矛盾/字体不可替换/导出失败/元素过多六类均有可执行检查，各项反例实测 fail | `validation.json` C7/C11/C12/C13/C17/C18、`result.json.uncertainty`、编辑拒绝实测 |
 
 ## 五、生态贡献（10 分）
