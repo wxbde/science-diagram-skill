@@ -1,6 +1,6 @@
 {
   "schema_version": "science-diagram/baseline-compare-1.1",
-  "generated_at": "2026-12-13T23:44:40+08:00",
+  "generated_at": "2026-12-13T23:54:00+08:00",
   "case_id": "minimal-demo-01",
   "baseline_note": "BASELINE 为脚本模拟的基础 Agent naive 平铺画法，非平台白板；用于客观对照方法能力差异。",
   "honesty_note": "本工具量化方法能力差异，作为增益可验证性证据；质量/效率增益最终得分由平台对照判定，本工具不伪造评分。",
@@ -94,7 +94,7 @@
     "baseline_manual_operations_estimate": 39,
     "skill_review_and_edit_operations": 0,
     "manual_operation_reduction": 39,
-    "skill_pipeline_elapsed_s": 2.64,
+    "skill_pipeline_elapsed_s": 0.74,
     "curation_changes": 0,
     "local_edits_applied": 0,
     "estimate_note": "人工操作条数为按图元数与自动达成维度推算的下界估计（naive 需手工摆放/连线/补语义图例），非平台实测工时；elapsed_s 为流水线真实耗时；复核/编辑数为实际产物记录。"
