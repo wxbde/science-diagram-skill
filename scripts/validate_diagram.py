@@ -70,11 +70,15 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
     edges = spec.get("edges", [])
     legend = spec.get("legend", [])
 
-    # C1 结构完整
+    # C1 结构完整（含子图编号：声明 subfigure 则必须渲染在图面）
     need_layers = ["layer_title", "layer_lanes", "layer_edges", "layer_nodes", "layer_legend"]
     miss_layers = [l for l in need_layers if ('id="%s"' % l) not in svg]
-    add("C1_structure", bool(nodes) and bool(edges) and bool(legend) and not miss_layers,
-        "nodes=%d edges=%d legend=%d missing_layers=%s" % (len(nodes), len(edges), len(legend), miss_layers))
+    subfig_declared = bool(spec.get("subfigure"))
+    subfig_ok = (not subfig_declared) or ('data-subfigure="%s"' % spec["subfigure"] in svg)
+    add("C1_structure", bool(nodes) and bool(edges) and bool(legend) and not miss_layers and subfig_ok,
+        "nodes=%d edges=%d legend=%d missing_layers=%s subfigure=%s" % (
+            len(nodes), len(edges), len(legend), miss_layers,
+            "rendered" if subfig_ok else ("missing" if subfig_declared else "n/a")))
 
     # C2 图元溯源：抽 <ellipse>/<rect>/<polygon ... > 带 data-entity-id，逐字段核对
     node_tags = re.findall(r"<(?:ellipse|rect|polygon)\b[^>]*data-entity-id=\"[^\"]+\"[^>]*/>", svg)

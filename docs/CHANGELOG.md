@@ -1,5 +1,12 @@
 # 变更记录
 
+## 3.2.0（2026-12-14）— 图表编辑拒绝通道 + 图表增益对照 + 子图编号/图注
+- **图表编辑的科学事实拒绝通道**：`chart/run_pipeline.py` 此前调用 `edit_chart.py` 但该文件缺失——`--instructions` 走不到拒绝逻辑。新增 `chart/edit_chart.py`（与 `edit_diagram.py` 同规则）：放行 rename_series/set_title/set_x_label/set_y_label/set_note/set_style/hide_legend_item/set_legend_label/set_display_language；拒绝 set_value/set_error/set_unit/set_field/set_value_columns/set_error_column/set_label_column/set_source/set_chart_type。产出 `deck_spec_edited.json` + `edit_report.json` + `revision_diff.json` + `revisions/`。实测：合法编辑应用、改数值/图型拒绝。
+- **`harbor_run.py` 图表分派补编辑透传**：`_run_chart_case` 此前不读 case 内嵌 `instructions/edit_instructions/edits`，图表案例的源保留编辑被静默丢弃。现已提取内嵌指令并透传 `--instructions`。反例实测：chart case + inline 编辑 → status=completed、edit_report applied/rejected 正确、deck_spec_edited 生效。
+- **图表使用增益对照**：新增 `chart/baseline_compare.py`（8 维：数值溯源率/误差棒覆盖/单位标注/图例-系列对齐/轴-数值一致/可编辑且带溯源/导出合规/源版本哈希），由 `chart/run_pipeline.py` 自动生成 `compare_report.json`。实测 8/8 改善。
+- **子图编号与图注**：`mechanism` 新增可选 `subfigure`（如「A」）与 `note` 字段，`build_diagram` 透传、`render_svg` 渲染（子图编号左上角、图注底部）；`validate_diagram.C1` 结构完整检查在声明 subfigure 时要求图面已渲染（保持 19 项不变）。修复 note 渲染的 format 参数错位 bug。
+- PIPELINE_VERSION 升 3.2.0（chart 侧 1.2.0）。
+
 ## 3.1.0（2026-12-14）— 通用示意图层级端点解析 + own16rubric 层级实测 + 图表重绘验证
 - **修复 id≠label 时边被全丢的真 bug**：own16rubric 式层级图常见「短 id（d1）+ 中文长 label（实际效果（40））」不一致，而 `build_diagram` 只按 label 解析关系端点，导致 22 条边全被丢弃（C1 edges=0）。现 `_resolve_map` 把端点按 id 或 label 统一归一到 label，`_main_chain` 与 `build` 均支持；`validate_diagram.C18` 端点检查同步改为对 id∪label 集合。反例：层级案例修复前 validation=fail（edges=0），修复后 22 节点/25 边/2 图例（包含+并列）19/19 通过。
 - **own16rubric 层级结构实测**：5 维度 + 16 子项（containment 菱形 + parallel 并列），3 泳道（总览/维度/子项泳道）出图通过，证明案例 3（结构/层级）可覆盖。

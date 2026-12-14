@@ -340,6 +340,25 @@ def _run_chart_case(case: Dict[str, Any], case_file: Path, probe: Dict[str, Any]
         {"kind": "case", "path": str(case_file), "sha256": sha256_file(case_file)},
     ]
 
+    # 编辑指令（源保留编辑）：case 内嵌 instructions/edit_instructions/edits → 落盘并透传
+    chart_instr = None
+    for block in _containers(case):
+        for k in ("instructions", "edit_instructions", "edits"):
+            val = block.get(k)
+            if isinstance(val, str):
+                for p in _candidate_bases(val, case_file):
+                    if p.exists():
+                        chart_instr = str(p)
+                        break
+            elif isinstance(val, (list, dict)):
+                f = work_dir / "_case_chart_instructions.json"
+                write_json(f, val)
+                chart_instr = str(f)
+            if chart_instr:
+                break
+        if chart_instr:
+            break
+
     cmd = [sys.executable, str(SKILL_ROOT / "chart" / "run_pipeline.py"),
            "--source", str(Path(source).resolve()), "--out-dir", str(work_dir),
            "--case-id", str(case_id or ""), "--chart-type", str(chart_type)]
@@ -351,6 +370,9 @@ def _run_chart_case(case: Dict[str, Any], case_file: Path, probe: Dict[str, Any]
         cmd += ["--value-columns"] + [str(x) for x in params["value_columns"]]
     if params.get("style_preset"):
         cmd += ["--style-preset", str(params["style_preset"])]
+    if chart_instr:
+        cmd += ["--instructions", str(Path(chart_instr).resolve())]
+        result["input"]["instructions"] = chart_instr
 
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=880, check=False)

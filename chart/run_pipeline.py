@@ -30,7 +30,7 @@ from common import RunLogger, read_json, sha256_file, utc_now, write_json  # noq
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = Path(__file__).resolve().parent
-PIPELINE_VERSION = "1.1.0"
+PIPELINE_VERSION = "1.2.0"
 
 
 def _step(logger: RunLogger, name: str, script: str, extra: List[str], vl: Dict[str, Any]) -> int:

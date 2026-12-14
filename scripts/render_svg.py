@@ -117,10 +117,16 @@ def render(spec: Dict[str, Any]) -> str:
     parts.append('<g id="layer_title">')
     parts.append('<text x="%s" y="34" font-family="%s" font-size="%s" font-weight="bold" fill="%s">%s</text>' %
                  (W / 2, _esc(font), fs + 6, fg, _esc(spec.get("title", "科研示意图"))))
+    if spec.get("subfigure"):
+        parts.append('<text x="24" y="34" font-family="%s" font-size="%s" font-weight="bold" fill="%s" data-subfigure="%s">%s</text>' %
+                     (_esc(font), fs + 6, fg, _esc(spec["subfigure"]), _esc(spec["subfigure"])))
     if spec.get("source"):
         parts.append('<text x="%s" y="54" font-family="%s" font-size="%s" fill="#6B7280">来源：%s%s</text>' %
                      (W / 2, _esc(font), fs - 3, _esc(spec["source"] if isinstance(spec.get("source"), str) else ""),
                       ("  sha256:%s" % sha[:12]) if sha else ""))
+    if spec.get("note"):
+        parts.append('<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#6B7280" data-note="1">%s</text>' %
+                     (W / 2, H - 14, _esc(font), fs - 2, _esc(spec["note"])))
     parts.append('</g>')
 
     # 泳道层

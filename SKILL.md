@@ -134,10 +134,10 @@ python chart/run_pipeline.py --source data.csv --chart-type grouped_bar \
   --title "基因型相对表达量" --x-label 分组 --y-label "相对表达量（%）" \
   --out-dir /app/output --case-id <id>
 ```
-产物：`figure.svg`（可编辑源，每个柱/误差棒/刻度带 `data-*` 源数据属性）、`render/figure.png`、`figure.pdf`、`dataset.json`（读入的行列数据）、`chart_spec.json`、`evidence_map.json`（图元↔源字段/行号/值）、`validation.json`、`export_report.json`。
+产物：`figure.svg`（可编辑源，每个柱/误差棒/刻度带 `data-*` 源数据属性）、`render/figure.png`、`figure.pdf`、`dataset.json`（读入的行列数据）、`chart_spec.json`、`evidence_map.json`（图元↔源字段/行号/值）、`validation.json`、`export_report.json`；编辑时另有 `deck_spec_edited.json` + `edit_report.json` + `revision_diff.json` + `revisions/`；`compare_report.json`（naive 基线 vs Skill 的 8 维增益对照，`run_pipeline.py` 自动生成）。
 - **只做映射不做统计**：柱高/折线点/误差棒直接取自源数据列与误差列，不计算均值、不做显著性检验、不选统计方法；源数据里没有的值不编造。
 - **图例—颜色—坐标—单位逐项一致**：每个 value_column 对应一个图例项与一种颜色（来自 `chart/config/style_presets.json`），轴标签含单位，校验逐项核对图面数值、坐标刻度、图例与源数据；`chart/run_pipeline.py` 重跑即按新数据重绘。
-- 编辑规则与示意图一致：`chart/` 流水线同样生成版本链与 diff；改数据列的**数值**属于科学事实，须回到源数据，指令不改数值。
+- 编辑规则与示意图一致：`chart/edit_chart.py` 同样生成版本链与 diff、拒绝改科学事实的指令；改数据列的**数值**属于科学事实，须回到源数据，指令不改数值（`set_value`/`set_error`/`set_unit`/`set_field`/`set_value_columns`/`set_error_column`/`set_label_column`/`set_source`/`set_chart_type` 均拒绝并记入 `edit_report.rejected_detail`）。
 
 ### Harbor 评测入口
 ```bash
@@ -147,7 +147,7 @@ python scripts/harbor_run.py --case-json /input/case.json --out-dir /app/output
 
 ## 输入输出契约
 
-- 输入：`mechanism.json`（entities + relations + uncertainties）或机制材料文件（md/txt/json/pdf 文本）。
+- 输入：`mechanism.json`（entities + relations + uncertainties，可选 `title`/`subfigure` 子图编号/`note` 图注）或机制材料文件（md/txt/json/pdf 文本）。
 - 输出目录含：`figure.svg`、`render/figure.png`、`figure.pdf`、`mechanism.json`、`diagram_spec.json`、`evidence_map.json`、`validation.json`、`verification.json`、`export_report.json`、`version_log.json`、`run.log`；编辑时另有 `edit_report.json`、`revision_diff.json`、`revisions/`。
 - Harbor `result.json` 必含：`case_id`、`output_contract`（逐字段）、`sources`、`uncertainty`、`change_records`、`status`（completed/partial/failed）、`verification_overall`。
 
@@ -182,6 +182,6 @@ python scripts/harbor_run.py --case-json /input/case.json --out-dir /app/output
 python scripts/baseline_compare.py --mechanism mech.json --skill-out <run输出目录> --out compare_report.json
 python scripts/stability_test.py --out stability_report.json
 ```
-`baseline_compare.py` 在同一机制上生成 naive 基线对照，输出 8 维客观增益证据；`stability_test.py` 覆盖线性/分支/反馈环/多区室四类拓扑×2 次运行的确定性与可编辑性。
+`baseline_compare.py` 在同一机制上生成 naive 基线对照，输出 8 维客观增益证据；`stability_test.py` 覆盖线性/分支/反馈环/多区室四类拓扑×2 次运行的确定性与可编辑性。**图表侧同样有 `chart/baseline_compare.py`（8 维：数值溯源率/误差棒覆盖/单位标注/图例-系列对齐/轴-数值一致/可编辑且带溯源/导出合规/源版本哈希），由 `chart/run_pipeline.py` 自动运行**，无需手动调用。
 
 详见 `references/`（nomenclature / interaction_semantics / layout_compartments / legend_encoding / validation / editing）、`assets/`（glyph_library / layout_templates）、`examples/case_bank/`（题集）、`docs/`（usage / CHANGELOG / innovation_evidence）、`SCORE_ALIGNMENT.md`（逐分对齐表）。

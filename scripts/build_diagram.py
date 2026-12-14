@@ -366,6 +366,8 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
         "built_at": utc_now(),
         "case_id": mech.get("case_id", ""),
         "title": mech.get("title", "科研示意图"),
+        "subfigure": mech.get("subfigure", ""),
+        "note": mech.get("note", ""),
         "source": mech.get("source", ""),
         "source_sha256": mech.get("source_sha256", ""),
         "canvas": {"width": W, "height": H},
