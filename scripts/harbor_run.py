@@ -331,6 +331,17 @@ def _fill_rubric(result: Dict[str, Any], rubric: List[Any], validation: Dict[str
     entries = []
     for idx, item in enumerate(rubric, 1):
         text = _rubric_item_text(item)
+        # 第 16 点 result.json 完整性：机器可直接核验状态/来源/不确定性/变更记录，
+        # 不留给 Agent 标 pending（此前映射为空、白白留白）。
+        if re.search(r"result\.json|结果.*完整|状态.*(诚实|完整)|不确定.*(限制|说明)", text, re.I):
+            req = ["case_id", "status", "sources", "uncertainty", "change_records"]
+            missing = [k for k in req if k not in result]
+            status = "fail" if missing else "pass"
+            evidence = ("machine:result_json 缺 %s" % ",".join(missing)) if missing else \
+                "machine:result_json 字段齐全（case_id/status/sources/uncertainty/change_records）"
+            entries.append({"item": "#%d %s" % (idx, text), "status": status, "evidence": evidence,
+                            "rubric_text": text})
+            continue
         matched = [cid for pat, cids in _RUBRIC_MACHINE_MAP if re.search(pat, text, re.I) for cid in cids]
         if matched:
             statuses = [checks.get(cid, "missing") for cid in matched]

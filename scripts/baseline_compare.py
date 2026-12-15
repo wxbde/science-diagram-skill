@@ -89,7 +89,7 @@ def skill_metrics(spec: Dict[str, Any], val: Dict[str, Any], svg: str) -> Dict[s
         "compartment_lanes": has_lane_layer and ok("C6_compartment"),
         "legend_consistency": ok("C4_legend_consistency") and ok("C10_data_encoding"),
         "editable_and_traceable": ok("C9_editable") and has_provenance,
-        "value_traceability_rate": round(enc_sourced / enc_fields, 4) if enc_fields else 1.0,
+        "value_traceability_rate": round(enc_sourced / enc_fields, 4) if enc_fields else None,
         "uncertainty_annotations": unc,
         "validation_overall": val.get("overall"),
     }

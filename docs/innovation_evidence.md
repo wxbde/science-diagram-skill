@@ -52,6 +52,15 @@
 - **抽取 bug 修复**：手段状语"通过去磷酸化 PIP3 抑制 AKT"由误判 phosphorylation 改判 inhibition（12 组用例含不误伤项全通过）；复核改 relation 同步重算 confidence→线宽随之自洽。
 - **边界**：自洽性只保证"图上声明与图面/数据一致"，科学判断（relation 是否正确）仍由 Agent 依材料复核。
 
+## 创新点 9：逐字原文锚定（C20）+ 否定句/被动句语义修正（v3.7.0）
+
+- **新增能力**：把"scientific judgement remains native/LLM Judge"里最关键的"这条论断是否真的在材料里"从 LLM 主观判断下沉为**机器逐字核验**。每个 entity/relation 携带 `quote`（材料逐字原句），`validate_diagram.py` C20 把 quote 去引注/全角转半角/标点空白后比对源材料全文，捏造/张冠李戴直接 fail。配合 `harbor_run.py` 复核硬闸（规则抽取未复核定稿、或全缺 quote 时标 partial）——规则候选不再能冒充定稿。
+- **否定句语义修正**：`_has_negation` 在关系动词前检测否定词（不/并不/未/无法…），"PTEN 不激活 AKT"不再画成 activation、"RAS 并不抑制 RAF"不再画成 inhibition，降级 unknown 并注明"否定句"。
+- **被动语态方向修正**：`_is_passive`/`_source_target_passive` 识别"ERK 被 MEK 磷酸化"与"ERK is phosphorylated by MEK"，施动者作 source——修复前方向画反（ERK→MEK）或整条边丢失。
+- **复核 quote 同步**：`review_curate` 白名单加入 quote、make-sheet 展示 quote；复核改语义字段未同步 quote 时 uncertainty 明确 flag"锚点可能失配"。
+- **证据**：C20 坏例（quote 写成原文没有的句子）fail、逐字命中 pass；否定句→unknown（非 activation/inhibition）；被字句/英文被动方向 MEK→ERK；改 relation 未同步 quote→flag。`negative_controls_test.py` 26 项全部 pass，最小样例端到端 20/20（23 处 quote 逐字命中）。
+- **边界**：C20 只核验"引用是否逐字在材料"，"引用是否真的支撑这条边"仍由 LLM 复核（quote 同步 flag 负责暴露失配）；并列源/靶、名词化、纯中文实体分词是已知边界，见 SKILL.md 与 CHANGELOG。
+
 ## 相对增益的可验证性
 
 `baseline_compare.py` 在**同一 mechanism** 上生成 naive 基线（平铺成圈/同色箭头/无区室图例溯源）与本 Skill 产物，从实际文件计算 8 个维度的客观差异，输出 `compare_report.json`。**`chart/baseline_compare.py` 在图表侧同样生成 8 维 naive 对照（数值溯源率/误差棒覆盖/单位/图例-系列对齐/轴-数值一致/可编辑可溯源/导出合规/源版本哈希），由 `chart/run_pipeline.py` 自动生成**。最小样例实测：Skill 在实体溯源率、关系语义种类、端点种类、区室、图例一致、可编辑可溯源、数值溯源、不确定性标注 8 个维度全部优于基线。`efficiency` 字段另行量化人工操作减少估计（约 29 项）、真实流水线耗时与复核/编辑计数，诚实标注为估计值非平台工时。
