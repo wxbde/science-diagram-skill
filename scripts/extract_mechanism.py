@@ -378,6 +378,34 @@ def _source_target_means(clause: str, entities: List[Dict[str, Any]]
     return None, None
 
 
+def _is_passive(clause: str) -> bool:
+    """被动语态：'ERK 被 MEK 磷酸化' / 'ERK is phosphorylated by MEK'。
+    主动句里'被'与'be+过去分词+by'是明确的施动方向（by/被后是施动者），
+    须交换源/靶，否则把方向画反=错误论断。"""
+    if "被" in clause:
+        return True
+    return bool(re.search(r"\b(is|are|was|were|be|been|being)\s+\w+\s+by\b", clause, re.I))
+
+
+def _source_target_passive(clause: str, entities: List[Dict[str, Any]]
+                           ) -> Tuple[Optional[str], Optional[str], str]:
+    """被动句源/靶：'X 被 Y 动词' → source=Y,target=X；'X is verb-ed by Y' → source=Y,target=X。
+    施动者显式给出，方向明确，故 direction=forward。"""
+    labels = [e["label"] for e in entities]
+    if "被" in clause:
+        m = clause.find("被")
+        tgt = next((l for l in labels if _entity_pos(clause[:m], l) >= 0), None)
+        src = next((l for l in labels if l != tgt and _entity_pos(clause[m + 1:], l) >= 0), None)
+    else:
+        mbe = re.search(r"\b(is|are|was|were|be|been|being)\b", clause, re.I)
+        mby = re.search(r"\bby\b", clause, re.I)
+        tgt = next((l for l in labels if mbe and _entity_pos(clause[:mbe.start()], l) >= 0), None)
+        src = next((l for l in labels if l != tgt and mby and _entity_pos(clause[mby.end():], l) >= 0), None)
+    if not src or not tgt:
+        return None, None, "unknown"
+    return src, tgt, "forward"
+
+
 _DRUG_MARK = re.compile(r"([A-Za-z][A-Za-z0-9\-]{0,24})\s*(抑制剂|阻断剂|拮抗剂|激动剂|inhibitor|blocker|antagonist|agonist)", re.I)
 
 
@@ -488,9 +516,12 @@ def extract(text: str, source_path: Optional[str] = None) -> Dict[str, Any]:
             # 关系按分句判定：整句判定会被"激活的 EGFR"这类定语或
             # "抑制 AKT 的活化"里句尾的"活化"带偏，把抑制画成激活。
             rel = classify_relation(clause, imap)
-            # 手段状语：'X 通过[手段] 核心动词 Y' / 'X inhibits Y by [手段]' 取主干 X→Y，
-            # 否则按分句前两个实体取源/靶。
-            if re.search(r"通过|经由|借助|利用|\b(by|via|through)\b", clause, re.I):
+            # 被动语态优先于手段状语：'ERK 被 MEK 磷酸化'/'X is phosphorylated by Y' 的
+            # by 是施动者不是手段，须交换源/靶，否则方向画反=错误论断。
+            # 手段状语：'X 通过[手段] 核心动词 Y' / 'X inhibits Y by [手段]' 取主干 X→Y。
+            if _is_passive(clause):
+                src, tgt, direction = _source_target_passive(clause, ents)
+            elif re.search(r"通过|经由|借助|利用|\b(by|via|through)\b", clause, re.I):
                 src, tgt = _source_target_means(clause, ents)
                 direction = "unknown"
             else:

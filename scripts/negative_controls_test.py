@@ -155,6 +155,16 @@ def main(argv=None) -> int:
     checks.append(("双重否定不判 inhibition", not any(
         r.get("source") == "RAS" and r.get("target") == "RAF" and r.get("relation") == "inhibition"
         for r in rels), ""))
+    m = ex.extract("ERK 被 MEK 磷酸化。")
+    rels = m.get("relations", [])
+    checks.append(("被字句方向 MEK→ERK", any(
+        r.get("source") == "MEK" and r.get("target") == "ERK" and r.get("relation") == "phosphorylation"
+        for r in rels), ""))
+    m = ex.extract("ERK is phosphorylated by MEK.")
+    rels = m.get("relations", [])
+    checks.append(("英文被动方向 MEK→ERK", any(
+        r.get("source") == "MEK" and r.get("target") == "ERK" and r.get("relation") == "phosphorylation"
+        for r in rels), ""))
 
     # 9) 英文机制抽取（v3.6.0）：描述词不入图、词边界不误配、by/via 主干、药物识别
     m = ex.extract("EGF ligand binds to the transmembrane receptor EGFR.")
