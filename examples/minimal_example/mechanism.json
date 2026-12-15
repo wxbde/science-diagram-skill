@@ -1,5 +1,5 @@
 {
-  "schema_version": "bio-pathway/mechanism-1.0",
+  "schema_version": "science-diagram/mechanism-1.0",
   "case_id": "minimal-demo-01",
   "title": "示例：EGF–MAPK 信号通路（教学示意）",
   "source": "examples/minimal_example/material.md",

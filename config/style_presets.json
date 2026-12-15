@@ -1,5 +1,5 @@
 {
-  "schema_version": "bio-pathway/style-1.0",
+  "schema_version": "science-diagram/style-1.0",
   "description": "配色与端点样式预设。图例颜色由此表生成，图元颜色按 relation 的 color_key 取用，保证图例-图面-数据三者一致（校验脚本会逐边核对）。",
   "figure_width": 1180,
   "figure_height": 830,

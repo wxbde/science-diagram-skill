@@ -1,5 +1,5 @@
 {
-  "schema_version": "bio-pathway/synonyms-1.0",
+  "schema_version": "science-diagram/synonyms-1.0",
   "description": "权威别名/旧名/家族归一建议。仅对明确同物异名做保守归一，并保留 aliases；绝不跨 gene/protein 强行合并（p53 蛋白与 TP53 基因是两个实体）。归一为建议，最终由 Agent 在复核工作表确认。",
   "rules": [
     {"canonical": "EGFR", "aliases": ["ERBB1", "HER1", "erbB1"], "kind": "protein", "note": "表皮生长因子受体，旧名 ERBB1/HER1"},
