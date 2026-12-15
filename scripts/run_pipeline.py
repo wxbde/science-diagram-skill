@@ -34,7 +34,7 @@ from common import (  # noqa: E402
 )
 
 SCRIPTS = Path(__file__).resolve().parent
-PIPELINE_VERSION = "3.2.0"
+PIPELINE_VERSION = "3.7.0"
 
 
 def _py(script: str, args: List[str]) -> subprocess.CompletedProcess:
@@ -179,11 +179,22 @@ def main(argv=None) -> int:
         _check(proc, "render_preview", log)
         log.stage("render_preview")
 
+    # C20 逐字原文锚定的源材料全文：优先 --material/--text，否则回退 mech.source 指向的文件
+    source_text_arg = None
+    if args.material:
+        source_text_arg = args.material
+    elif args.text:
+        source_text_arg = args.text
+    elif mech.get("source") and Path(str(mech["source"])).exists():
+        source_text_arg = str(mech["source"])
+
     # 校验
     val_cmd = ["--spec", str(spec_path), "--svg", str(svg_path),
                "--out", str(out / "validation.json"), "--verification", str(out / "verification.json")]
     if exp_report.exists():
         val_cmd += ["--export-report", str(exp_report)]
+    if source_text_arg:
+        val_cmd += ["--source-text", str(source_text_arg)]
     proc = _py("validate_diagram.py", val_cmd)
     verification = read_json(out / "verification.json", {"overall": "unknown"})
     log.info("validation overall=%s" % verification.get("overall"))

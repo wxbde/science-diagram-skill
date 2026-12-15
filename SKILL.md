@@ -17,7 +17,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的科�
 ## 五个方向的硬规则
 
 ### 1. 实体与命名规范
-- 每个实体必须有：`label`（主名）、`kind`、`species`（生物实体用，如 hsa/mmu，无则空）、`source_ref`（材料原句）。
+- 每个实体必须有：`label`（主名）、`kind`、`species`（生物实体用，如 hsa/mmu，无则空）、`source_ref`（材料句子定位）、`quote`（支撑该实体的材料**逐字原句**，供 C20 机器核验）。
   `kind` 分两类：生物 `gene/protein/complex/cell_type/compartment/small_molecule`；通用 `process/step/stage/task/decision/component/material/input/output/method/result/factor`（形状/配色见 `config/style_presets.json`）。流程/结构图用通用 kind，不要写成生物实体；心理/社会/流行病学机制里的变量（风险因素、保护因素、结局构念）用 `factor`。
 - **基因与蛋白区分**：基因全大写（`TP53`）在 SVG 中斜体；蛋白首字母大写（`p53`、`Ras`）正体。`kind=gene` 自动斜体，`kind=protein` 不斜体。
 - **同义名/旧名归一**：物种前缀（`hsa:EGFR`）只作显示前缀，主名归入 `label`，原写法进 `synonyms`；同一实体只出现一次（去重合并不改 kind）。
@@ -51,7 +51,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的科�
 | **判不出** | **unknown** | **虚线 + 灰端点 + 图例"待确认"** |
 
 - **宁可 unknown，不要臆造**。判不出方向就 `direction=unknown`，图例明示"关系或方向待确认"。
-- **证据强度**：每条边有 `confidence`（high/medium/low）与 `source_ref`；弱证据在 uncertainties 说明。
+- **证据强度**：每条边有 `confidence`（high/medium/low）与 `source_ref`；每条边也要写 `quote`（材料里支撑该关系的**逐字原句**），弱证据在 uncertainties 说明。
 - **小心定语陷阱**："激活的 EGFR 募集 SOS"里"激活的"是修饰语，主关系是 recruitment（募集），不是 activation。规则抽取会尽量规避，但**你必须复核**。
 - **小心否定句**："抑制 AKT 的活化"主关系是 inhibition，不能被句尾"活化"带成 activation。
 - **小心手段状语**："PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化"里"去磷酸化 PIP3"是手段，主论断是"抑制 AKT"（inhibition），不能画成 phosphorylation。抽取器会识别"通过/经/借助 + 手段动词 + 宾语 + 核心调控动词"并把主干落在核心动词上，你仍须复核端点。
@@ -77,7 +77,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的科�
 ## 调用流程
 
 ### 标准流程（推荐）
-1. 读材料，按上面规则人工/LLM 复核，整理成 `mechanism.json`（结构见 `examples/minimal_example/mechanism.json`）。**这是关键步骤**：规则抽取只作候选，最终 entities/relations 由你依据材料确认。
+1. 读材料，按上面规则人工/LLM 复核，整理成 `mechanism.json`（结构见 `examples/minimal_example/mechanism.json`）。**这是关键步骤**：规则抽取只作候选，最终 entities/relations 由你依据材料确认。每个实体和每条关系都要写 `quote`——材料里支撑它的**逐字原句**（不转写、不缩写），供 C20 机器核验"这条论断真的在材料里"。
 2. 跑流水线：
    ```bash
    python scripts/run_pipeline.py --mechanism mechanism.json --out-dir /app/output --case-id <id>
@@ -114,6 +114,10 @@ python scripts/run_pipeline.py --mechanism candidate.json --review-sheet review_
 也可 `python scripts/harbor_run.py --case-json ... --review-sheet review_sheet.json --out-dir ...`。
 若平台 case 直接给出可信的 mechanism（entities/relations），可跳过抽取/复核，直接 `--mechanism`。
 
+**复核是硬闸，不是可选步骤**：机制由 `--material` 规则抽取、却未经过 `--review-sheet` 复核定稿
+（没有 `curation_log.json`）时，`harbor_run.py` 直接把交付标 `partial`；源材料存在而实体/关系全缺
+`quote` 逐字原文锚定时同样标 `partial`——两者都无法满足"每条论断可逐字回溯到材料"。
+
 **通用示意图的中文实体由你依材料直接写入 `mechanism.json`**（如「数据采集」「模型训练」「阶段一」等流程/步骤/模块名，kind 取 `process/step/stage/task/component/material/input/output/method/result`，compartment 取材料的阶段/模块泳道名）：规则抽取只覆盖生物拉丁命名实体（gene/protein/complex 等）与关系词判定（包含/并列/上下游/因果/时序 + 生物激活/抑制等），不做中文分词——中文无词边界，规则分词必然产噪，故不臆造。
 
 ### 编辑已有图
@@ -140,10 +144,17 @@ python chart/run_pipeline.py --source data.csv --chart-type grouped_bar \
 - 编辑规则与示意图一致：`chart/edit_chart.py` 同样生成版本链与 diff、拒绝改科学事实的指令；改数据列的**数值**属于科学事实，须回到源数据，指令不改数值（`set_value`/`set_error`/`set_unit`/`set_field`/`set_value_columns`/`set_error_column`/`set_label_column`/`set_source`/`set_chart_type` 均拒绝并记入 `edit_report.rejected_detail`）。
 
 ### Harbor 评测入口
+
+**先定稿，再跑入口。** 读 `/input/case.json` + 材料后，按「标准流程 / 从原始材料起步」把 entities/relations **定稿**（LLM 科学判断 + 复核），把定稿 mechanism 写入 `mechanism.json`，再调用：
+
 ```bash
-python scripts/harbor_run.py --case-json /input/case.json --out-dir /app/output
+python scripts/harbor_run.py --case-json /input/case.json \
+  --mechanism mechanism.json --out-dir /app/output --work-dir /app/work
 ```
-自动探测 case.json 的类型并分派：含 `chart_type` 或源数据为表格（csv/tsv/xlsx）→ 数据图表流水线；否则 → 示意图/机制图流水线。随后探测内嵌 mechanism、编辑指令与 output_contract，填 `result.json`（含 case_id、status、sources、uncertainty、change_records，以及 output_contract 每个字段的实际路径与状态）。
+
+若 case.json 已内嵌可信 mechanism（`mechanism` 键或顶层 `entities`+`relations`），或你要走「候选→复核→定稿」协议，可用 `--review-sheet` 透传；只有表格源数据才无需写 mechanism，直接交给图表分派。**不要**把 `--case-json` 裸跑出的规则候选抽取当作定稿（规则抽取会误判"促进 RAS 由 GDP→GTP"为 binding 等）。
+
+自动探测与分派：含 `chart_type` 或源数据为表格（csv/tsv/xlsx）→ 数据图表流水线；否则 → 示意图/机制图流水线。随后填 `result.json`（case_id、status、sources、uncertainty、change_records，以及 output_contract 每个字段的实际路径与状态）。
 
 ## 输入输出契约
 
@@ -164,7 +175,9 @@ python scripts/harbor_run.py --case-json /input/case.json --out-dir /app/output
 ## 自测与校验
 
 `examples/minimal_example/` 有完整可跑样例（材料 + 机制 + 编辑指令 + 运行产物 + 自测记录）。
-校验 19 项：结构完整、节点溯源、边溯源、端点语义、图例一致、命名规范（基因斜体）、区室/跨膜、方向/不确定性、导出件、可编辑性、数据编码一致（图例-图面-数据同源且数值有来源）、同名基因/蛋白歧义（C11）、数值与来源矛盾（C12）、图面重叠/元素过多（C13），以及 **C14 线宽-证据强度一致（图例↔图面↔配置，线宽按置信度/反馈编码）、C15 端点样式图例覆盖（图面marker均有图例说明）、C16 反馈环走向（feedback边须弧线+反馈线宽）、C17 字体可替换（font-family字体栈含通用回退族）、C18 图结构完整（节点/边ID唯一、边端点均指向存在实体，独立于SVG↔spec一致性）**。任一项 fail 则 overall=fail，产物标 partial。C11-C13 把题面"异常处理"的名称歧义/数据矛盾/元素过多升级为真检查；C14-C18 把方向2端点语义、方向3反馈走向、方向4线宽编码、方向5字体可替换和"每条边可回溯"从文字声明升级为可执行真检查，各造反例实测能抓错。
+校验 20 项：结构完整、节点溯源、边溯源、端点语义、图例一致、命名规范（基因斜体）、区室/跨膜、方向/不确定性、导出件、可编辑性、数据编码一致（图例-图面-数据同源且数值有来源）、同名基因/蛋白歧义（C11）、数值与来源矛盾（C12）、图面重叠/元素过多（C13），以及 **C14 线宽-证据强度一致（图例↔图面↔配置，线宽按置信度/反馈编码）、C15 端点样式图例覆盖（图面marker均有图例说明）、C16 反馈环走向（feedback边须弧线+反馈线宽）、C17 字体可替换（font-family字体栈含通用回退族）、C18 图结构完整（节点/边ID唯一、边端点均指向存在实体，独立于SVG↔spec一致性）、C20 逐字原文锚定（每个图元的 quote 材料逐字原句必须在源材料全文逐字出现，捏造/张冠李戴直接 fail）**。任一项 fail 则 overall=fail，产物标 partial。C11-C13 把题面"异常处理"的名称歧义/数据矛盾/元素过多升级为真检查；C14-C18 把方向2端点语义、方向3反馈走向、方向4线宽编码、方向5字体可替换和"每条边可回溯"从文字声明升级为可执行真检查；C20 把"scientific judgement remains native/LLM Judge"里最关键的"这条论断是否真的在材料里"从 LLM 主观判断升级为机器逐字核验，各造反例实测能抓错。
+
+**案例自带 16 点自检表（own16rubric）**：若 case.json / task.md 提供一份自检/评分表（如 16 点），除机器校验外逐点核对，并把每点 `{item, pass|fail, evidence}` 写入 `result.json` 的 `verification.rubric`。`harbor_run.py` 已自动探测 case 内 `rubric/checklist/checks/requirements` 等键，把 16 点里机器可核验的部分按 `references/validation.md` 的映射填好 pass/fail（evidence 标 `machine:Cx=pass`），判断性条目标 `pending` 交由你依材料与图面补写 reason/evidence——两者都记、不互相替代。
 
 **同义名/旧名归一**：`config/synonyms.json` 提供权威别名表（ERBB1/HER1→EGFR、FRAP1→MTOR、TP53 基因 vs p53 蛋白等）。抽取时保守归一（旧名存入 `synonyms`、保留 `alias_kind_hint`），复核工作表会高亮提示确认基因/蛋白书写；绝不把同名基因与蛋白合并成节点（C11 会拦截）。
 

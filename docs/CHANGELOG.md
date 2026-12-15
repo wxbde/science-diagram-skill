@@ -1,5 +1,49 @@
 # 变更记录
 
+## 3.7.0（2026-12-15）— 逐字原文锚定（C20）+ 复核硬闸（science-diagram-skill 提交版）
+- **C20 逐字原文锚定**：`mechanism.json` 的每个 entity/relation 新增 `quote` 字段（材料里支撑该图元的**逐字原句**，不转写不缩写）；`extract_mechanism.py` 抽取时自动填 `quote`（实体=所在整句、关系=所在分句，均为逐字子串），`build_diagram.py` 透传到 spec，`validate_diagram.py` 新增 `--source-text` 与 C20 检查：quote 去引注/全角转半角/标点空白后必须逐字出现在源材料全文，否则 fail。
+- **复核硬闸**：`harbor_run.py` 在「机制由 --material 规则抽取却无 curation_log（未复核定稿）」或「源材料存在而实体/关系全缺 quote」两种情况下，直接把交付标 `partial`——规则候选不再能冒充定稿。
+- 负例实测：C20 逐字命中→pass、quote 写成原文没有的句子（捏造）→fail；minimal_example 12 实体/11 关系全部补 quote，端到端 20/20 通过（锚定=23 逐字命中）。PIPELINE_VERSION 3.7.0。
+- 校验项从 19 增到 **20**（新增 C20_source_verbatim）；SKILL.md/references/validation.md 同步更新。
+
+## 3.6.0（2026-12-14）— 英文机制材料抽取修正（figure03 英文源正确性）
+- **英文描述词不入图**：`ligand/receptor/protein/gene/kinase/factor/bound/state/complex/enzyme` 等英文类型词加入 `_STOP`，机制语境里它们是修饰语（"EGF ligand" 实体是 EGF、"receptor EGFR" 实体是 EGFR），不再画成假节点。修复前英文样例 21 实体含 8 个描述词假实体，修复后 14 实体全为真实名。
+- **词边界实体定位**：`_entity_pos` 让 EGF 不再匹配 EGFR 内部的 EGF（否则 "autophosphorylation" 被误判 EGF→EGFR phosphorylation）；EGF 与 EGFR、MEK 与 MEK1 等前缀关系实体并存不互吞。
+- **英文 by/via/through 手段状语**：`PTEN inhibits AKT by dephosphorylating PIP3` 取主干 PTEN→AKT（inhibition），不被手段动词 dephosphorylate 带偏。
+- **英文药物干预**：`MEK inhibitor blocks MEK` → 药物 MEK inhibitor→MEK inhibition，非 MEK→ERK。
+- **关系端点去重改为"完全相同 label"**：原先子串去重把 EGF 当 EGFR 的子串丢弃，导致 EGF→EGFR binding 关系丢失（中文侧同病）；改为按 label 全等去重（状态前缀已在实体阶段剥离）。实测中英文两侧都补回 EGF→EGFR binding。
+- 英文 EGF-MAPK 实测：8 条关系全部语义正确（修复前 6+ 条错 + 8 个假实体）；`negative_controls_test.py` 扩到 **19 项**（+4 英文抽取反例）。
+
+## 3.5.1（2026-12-14）— 图表数据源鲁棒性（markdown 表格 + PDF 回退链）
+- **修 Markdown 表格解析（真实 bug）**：`chart/read_source.py` 此前把 `.md` 交给 `read_delimited(p,",")` 按逗号切列，Markdown 管道表格（`| 分组 | 值 |`）整行被当成单列。新增 `read_markdown`：识别 `|` 分隔、跳过分隔行（`|---|---|`），非表格内容回退逗号解析。实测 `| 分组 | 值 | 误差 |` 表 → 2 行 3 列 6 cell（修复前 3 行 1 列）。
+- **PDF 表格抽取回退链**：`read_pdf_table` 原先只 `from pypdf import PdfReader`（平台可能未装 pypdf）。改为与机制材料同链：PyMuPDF → pdftotext，去掉 pypdf 硬依赖。JSON 数据源（rows/data/records/values 键、`{列:[值]}`、对象列表）复验 2 行 3 列正确。
+
+## 3.5.0（2026-12-14）— own16rubric 自检表自动填充（机器可核验部分）
+- **harbor_run 探测案例自带自检/评分表**：`probe_case` 新增 `rubric/rubric_items/checklist/checks/requirements/self_check/acceptance/rubrics` 键探测（含嵌套 task/input/params 容器），把逐点核对结果写入 `result.json.verification.rubric`。
+- **16 点 → 机器检查映射**：`_fill_rubric` 按 `references/validation.md` 的 16 点模板把机器可核验条目填 pass/fail（evidence 记 `machine:Cx=status`），判断性条目（如 result.json 完整性）标 `pending` 交由 Agent 补写；改标签重导出条目用 `edit_report.applied` 佐证。`verification` 键为产物路径字符串时自动转 dict 承载 rubric。
+- 实测：own16rubric 层级案例 + 16 点 rubric → result.json.verification.rubric 16 条，机器可核验部分全部如实填 pass/partial/pending。
+- 复核协议（make-sheet→apply→pipeline）端到端复验：候选 16 实体/8 关系/40 risk_flags → apply → 定稿 19/19 通过。
+
+## 3.4.0（2026-12-14）— 规则抽取候选质量大幅修正（figure03 正确性根基）
+- **实体 kind 上下文判定**：原先全大写拉丁名一律判 gene（EGFR/RAS/MEK/ERK 全成斜体基因）。现机制上下文里全大写拉丁名默认蛋白，仅紧跟「基因/gene/mRNA/转录本/转录」语境才判 gene（如「FOS 基因的表达」仍为 gene）。实测 EGF-MAPK 样例：16 实体中 13 个蛋白全部正确，不再全斜体。
+- **小分子/第二信使识别**：GDP/GTP/ATP/PIP3/DAG/IP3 等按 `small_molecule`（六边形），不再误判 gene/protein。
+- **状态前缀剥离**：GTP-RAS/p-ERK → RAS/ERK（修饰状态非独立实体）；p-/P- 必须带连字符，避免把 PTEN 误拆成 TEN。实测修复 PTEN→TEN 与 GTP-RAS 假实体。
+- **手段状语源/靶修正**：`_source_target_means` 使「PTEN 通过去磷酸化 PIP3 抑制 AKT」取主干 PTEN→AKT（inhibition），不再取 PTEN→PIP3；「EGFR 通过 GRB2 募集 SOS」取 EGFR→SOS。实测两条关系均正确。
+- **同名基因/蛋白不合并**：synonyms.json 里 AKT(蛋白)→AKT1(基因) 的归一在无「基因」语境时不再合并，AKT 保持蛋白写法（p53→TP53 同理），落实 SKILL.md「同名基因与蛋白不可合并」（C11 负责拦截真正混淆）。
+- **「结合状态」非结合关系**：「GDP 结合状态」不再触发 binding；「SOS 促进 RAS 由 GDP→GTP」正确判 activation（原来误判 binding）。
+- **药物/外源干预识别**：「MEK 抑制剂阻断 MEK→ERK」生成药物实体 MEK抑制剂 + 药物→MEK inhibition + 外源干预不确定性注记，不再误判 MEK 抑制 ERK。
+- **`negative_controls_test.py` 扩到 15 项**：在 7 个校验反例之外新增 7 个抽取正确性反例（手段状语/状态转换/药物干预/机制语境 kind/基因语境 kind/状态前缀剥离/PTEN 不误拆），证明抽取层修复也是真校验。
+- 实测 EGF-MAPK 规则候选：实体 15→16（补药物），关系 8 条全部语义正确（修复前 5+ 条错：EGFR→GRB2、SOS→RAS binding、PTEN→PIP3、MEK→ERK inhibition 等）；候选直跑 19/19 通过；harbor PDF 材料 completed/pass；negative_controls 15/15。
+
+## 3.3.0（2026-12-14）— 生物机制图/通路图专用版（适配 challenge-83d4f050）+ 2 处鲁棒性修复
+- **题目定位**：本目录为「生物机制图与通路图」题（challenge-83d4f050）的提交版本，SKILL.md name/description 收敛为生物机制/通路/信号/互作 + 数据图表 + 层级结构，GitHub 指向 `wxbde/biological-pathway-diagram`。底层为 v3.2.0 科学示意图架构（生物关系语义/区室/基因斜体蛋白正体为超集，保留 own16rubric 所需包含/并列层级）。
+- **修 build_diagram 关系语义兜底（真实 bug）**：`build_diagram.py` 原先直接 `r["marker"]/r["line_style"]/r["color_key"]`，Agent 若只写最小化关系 `{id,source,target,relation}` 会 KeyError 崩溃。现 `_rel_semantics()` 从 `config/interaction_map.json` 按 relation 类型推导 marker/line_style/color_key/default_confidence，缺省时兜底 unknown。反例实测：层级图最小化关系修复前 KeyError: 'marker'，修复后 completed/pass。
+- **修 harbor_run 顶层内嵌机制探测**：`probe_case` 原先只认 `mechanism` 键下的内嵌实体/关系，own16rubric 式结构案例若顶层直接给 `entities`+`relations` 会被漏判为「机制输入未识别」。现同时接受顶层 `entities`+`relations`，自动包成 mechanism。
+- **修悬空边静默丢弃（真实缺口）**：`build_diagram` 原先对端点不存在的边直接 `continue` 丢弃，C18 读不到、悬空边成「fail-open」。现把悬空边记入 `spec.dangling_edges`，C18 拦截并标 fail。反例实测：悬空边修复前 C18 pass（漏检），修复后 C18 fail。
+- **新增 `negative_controls_test.py`（反例验证）**：7 个人造反例逐一证明对应检查会 fail——缺来源→C5、端点语义错→C3、跨膜区室错位→C6、同名基因/蛋白→C11、数值与来源矛盾→C12、元素过多→C13、悬空边→C18；正例 overall=pass。落实题面「每个校验项配坏例证明它真能抓错」。
+- **补 own16rubric 自检通道**：SKILL.md 增加「案例自带 16 点自检表 → 逐点核对写入 `verification.rubric`」指令，`references/validation.md` 附 16 点→机器检查映射。
+- 全量回归：22 脚本 0 错误、示意 19/19、baseline 8/8、edit applied/rejected、stability 7/7、data_change 6/6、图表 20/20、chart edit 1/1、chart compare 8/8、**negative_controls 7/7**、harbor 生物/层级/图表编辑全 completed/pass；50 文件 / 422KB。
+
 ## 3.2.0（2026-12-14）— 图表编辑拒绝通道 + 图表增益对照 + 子图编号/图注
 - **图表编辑的科学事实拒绝通道**：`chart/run_pipeline.py` 此前调用 `edit_chart.py` 但该文件缺失——`--instructions` 走不到拒绝逻辑。新增 `chart/edit_chart.py`（与 `edit_diagram.py` 同规则）：放行 rename_series/set_title/set_x_label/set_y_label/set_note/set_style/hide_legend_item/set_legend_label/set_display_language；拒绝 set_value/set_error/set_unit/set_field/set_value_columns/set_error_column/set_label_column/set_source/set_chart_type。产出 `deck_spec_edited.json` + `edit_report.json` + `revision_diff.json` + `revisions/`。实测：合法编辑应用、改数值/图型拒绝。
 - **`harbor_run.py` 图表分派补编辑透传**：`_run_chart_case` 此前不读 case 内嵌 `instructions/edit_instructions/edits`，图表案例的源保留编辑被静默丢弃。现已提取内嵌指令并透传 `--instructions`。反例实测：chart case + inline 编辑 → status=completed、edit_report applied/rejected 正确、deck_spec_edited 生效。

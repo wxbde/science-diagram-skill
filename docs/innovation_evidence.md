@@ -5,8 +5,8 @@
 ## 创新点 1：机制文字 → 图元与边的结构化映射
 
 - **基础 Agent 现状**：读一段机制文字，把名词平铺成节点、随意连线，关系常画错（激活画成抑制）、上下游颠倒。
-- **本 Skill**：`extract_mechanism.py` 按 interaction_map 做"关系词→边语义"判定，按分句判定关系、动词优先于定语、处理否定句与定语陷阱；产出 entities/relations/uncertainties 三段式 mechanism。
-- **证据**：最小样例中"激活的 EGFR 募集 SOS"正确判为 recruitment（非 activation）；"PTEN 去磷酸化 PIP3 抑制 AKT"判为 inhibition（非 phosphorylation）；剩余规则局限在 SKILL.md 明示须由 Agent 复核。
+- **本 Skill**：`extract_mechanism.py` 按 interaction_map 做"关系词→边语义"判定，按分句判定关系、动词优先于定语、处理否定句与定语陷阱；产出 entities/relations/uncertainties 三段式 mechanism。v3.4.0 起加入**实体 kind 上下文判定**（全大写拉丁名在机制语境默认蛋白，仅"基因/gene/mRNA"语境判 gene）、小分子识别、状态前缀剥离、手段状语源/靶修正、同名基因/蛋白不合并、药物干预识别。
+- **证据**：最小样例中"激活的 EGFR 募集 SOS"正确判为 recruitment（非 activation）；"PTEN 去磷酸化 PIP3 抑制 AKT"判为 inhibition 且取主干 PTEN→AKT（非 PTEN→PIP3）；"SOS 促进 RAS 由 GDP→GTP"判 activation（非 binding）；"MEK 抑制剂阻断 MEK→ERK"判药物→MEK inhibition（非 MEK 抑制 ERK）。EGF-MAPK 规则候选 8 条关系全部语义正确，候选直跑 19/19 通过。剩余规则局限在 SKILL.md 明示须由 Agent 复核。
 - **边界**：规则抽取是候选，最终实体/关系由 Agent 依据材料确认；本 Skill 不替代科学判断（题目明确 scientific judgement remains native/LLM Judge）。
 
 ## 创新点 2：箭头类型的语义判定 + 可区分端点

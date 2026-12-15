@@ -48,6 +48,31 @@ this that these those it its their our his her as at we they he she not no but i
 图 表 研究 结果 表明 显示 发现 提示 方法 数据 分析 实验 我们 他们 该 这 其 中 的 和 与 或 在 对 为 是 了
 细胞 作用 过程 影响 水平 表达量 显著性 条件 处理 组 案例 材料 之下 以上 通过 采用 依据""".split())
 
+# 英文生物类型/描述词（机制语境里是修饰语，不是独立实体）："EGF ligand" 的实体是 EGF、
+# "receptor EGFR" 的实体是 EGFR。加入 _STOP 避免把描述词画成节点。
+_STOP |= set("""ligand receptor protein gene kinase factor complex enzyme transcription
+adaptor adapter adapters bound state dimer monomer subunit cofactor substrate product
+inhibitor activator agonist antagonist signaling pathway nucleus membrane cytoplasm
+cytosol plasma dimerization autophosphorylation target messenger effector
+residue domain motif region site cell type""".split())
+
+# 小分子/第二信使：机制图里它们是"实体但非基因/蛋白"，按 small_molecule 画（六边形）
+_SMALL_MOLECULES = {"GDP", "GTP", "ATP", "ADP", "AMP", "CAMP", "CGMP",
+                    "PIP2", "PIP3", "PIP", "DAG", "IP3", "CA2", "NADPH", "NADH", "FADH2"}
+
+
+def _strip_state_prefix(base: str) -> str:
+    """GTP-RAS / GDP-RAS / phospho-ERK / p-ERK → RAS/ERK（修饰状态非独立实体）。
+
+    p-/P- 必须带连字符（避免把 PTEN 误拆成 TEN）；核苷酸/phospho 前缀可裸可连字符。
+    """
+    for pref in ("phospho-", "phospho", "GTP-", "GDP-", "ATP-", "ADP-", "p-", "P-"):
+        if base.startswith(pref):
+            rest = base[len(pref):]
+            if len(rest) >= 2 and rest[0].isalpha() and rest.upper() not in _SMALL_MOLECULES:
+                return rest
+    return base
+
 
 def _norm_token(tok: str) -> str:
     t = tok.strip()
@@ -56,19 +81,36 @@ def _norm_token(tok: str) -> str:
     return t
 
 
-def _entity_label(tok: str) -> Optional[Dict[str, Any]]:
+def _entity_label(tok: str, sentence: str = "") -> Optional[Dict[str, Any]]:
     sp = species_prefix(tok)
     base = normalize_label(_norm_token(tok))
     if not base or base.lower() in _STOP or len(base) < 2:
         return None
     if re.fullmatch(r"[\d\.%]+", base):
         return None
+    # 状态前缀剥离：GTP-RAS → RAS（GTP- 是结合状态，不是独立实体）
+    base = _strip_state_prefix(base)
+    # 剥离后可能剩描述词（GDP-bound → bound），再查一次 _STOP
+    if not base or base.lower() in _STOP or len(base) < 2:
+        return None
+    # 小分子/第二信使
+    if base.upper() in _SMALL_MOLECULES:
+        kind = "small_molecule"
+    else:
+        kind = guess_kind(base)
+        # 机制上下文：全大写拉丁名（EGFR/RAS/MEK/ERK）多为蛋白；仅紧跟"基因/gene/mRNA/转录本"
+        # 语境才判 gene（如"FOS 基因的表达"）。避免把整条信号通路的蛋白全画成斜体基因。
+        if kind == "gene":
+            pos = sentence.find(tok)
+            after = sentence[pos + len(tok): pos + len(tok) + 10] if pos >= 0 else ""
+            if not re.search(r"基因|gene|mRNA|转录本|转录", after, re.I):
+                kind = "protein"
     return {
         "id": re.sub(r"[^A-Za-z0-9\u4e00-\u9fff]+", "_", base).strip("_") or "entity",
         "label": base,
         "display_name": base,
         "species": sp or "",
-        "kind": guess_kind(base),
+        "kind": kind,
         "synonyms": [tok] if sp else [],
         "compartment": "unknown",
         "transmembrane": False,
@@ -92,7 +134,7 @@ def _extract_latin_entities(sentence: str) -> List[Dict[str, Any]]:
         )
         if not is_bio:
             continue
-        ent = _entity_label(tok)
+        ent = _entity_label(tok, sentence)
         if ent:
             out.append(ent)
     return out
@@ -128,6 +170,11 @@ def normalize_synonym(ent: Dict[str, Any], syn: Dict[str, Any]) -> None:
                     ent.setdefault("synonyms", []).append(a)
             return
         if label in aliases:
+            # 同名基因/蛋白不合并：若上下文已判为蛋白（无"基因"语境）而规则目标是基因
+            # 符号（如 AKT 蛋白 vs AKT1 基因、p53 蛋白 vs TP53 基因），保持蛋白写法不并入，
+            # 由 C11 负责拦截真正的同名混淆。SKILL.md 明确"同名基因与蛋白不可合并"。
+            if rule.get("kind") == "gene" and ent.get("kind") == "protein":
+                return
             if label not in ent.get("synonyms", []):
                 ent.setdefault("synonyms", []).append(label)
             ent["alias_kind_hint"] = {"alias": label, "guessed_kind": ent.get("kind", "")}
@@ -169,6 +216,13 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
                 tail = after[core_pos[0]:]
                 if len(tail.strip()) >= 2:
                     search_text = tail
+    # 英文状语 "X inhibits Y by dephosphorylating Z"：核心论断在 "by/via/through" 之前
+    m_adv_en = re.search(r"\b(by|via|through)\b", sentence, re.I)
+    if m_adv_en and search_text == sentence:
+        before = sentence[: m_adv_en.start()]
+        # 前段须含调控动词，否则保持整句（避免把 "phosphorylated by X" 被动句误截）
+        if re.search(r"(activ|inhibit|suppress|recruit|bind|phosphorylat|ubiquitinat|translocat|express|promot|upregulat|downregulat)", before, re.I):
+            search_text = before.strip()
     low = search_text.lower()
     # 特异性高的语义优先于泛化的 activation/expression：
     # "RAF 磷酸化 MEK"同时含"激活"语境时应判 phosphorylation，
@@ -192,6 +246,10 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
         # 关系词后紧跟"的/性"多为定语（"激活的EGFR""抑制性"）
         if tail and tail[0] in "的性":
             return -1
+        # "结合状态/形式/型/能力/位点"是修饰状态（GDP 结合状态 = GDP-bound），
+        # 不是结合关系（A 结合 B）；否则"SOS 促进 RAS 由 GDP 结合状态转换…"会被误判 binding。
+        if token == "结合" and low[pos + len(token): pos + len(token) + 4][:2] in ("状态", "形式", "能力", "位点"):
+            return -1
         # 关系词前紧跟"的"且已到分句尾部：多为抽象名词（"AKT 的活化""基因的表达"），
         # 不是独立动作，降权 —— 让句子里真正的动词（抑制/募集）胜出。
         # 但"上游/下游"例外："数据清洗是特征提取的上游"正是上下游关系的标准表达。
@@ -205,26 +263,38 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
         cfg = imap["relations"].get(rel, {})
         for phrase in cfg.get("phrases", []):
             if hit_pos(phrase) >= 0:
-                return _rel_result(rel, phrase, cfg)
+                return _rel_result(rel, phrase, cfg, search_text)
     for rel in order:
         cfg = imap["relations"].get(rel, {})
         for kw in cfg.get("keywords", []):
             if hit_pos(kw) >= 0:
-                return _rel_result(rel, kw, cfg)
-    return _rel_result("unknown", "", imap["relations"]["unknown"])
+                return _rel_result(rel, kw, cfg, search_text)
+    return _rel_result("unknown", "", imap["relations"]["unknown"], search_text)
 
 
-def _rel_result(rel: str, phrase: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+def _rel_result(rel: str, phrase: str, cfg: Dict[str, Any], assertion: str = "") -> Dict[str, Any]:
     return {
         "relation": rel, "phrase": phrase, "marker": cfg.get("marker", "none"),
         "line_style": cfg.get("line_style", "solid"),
         "color_key": cfg.get("color_key", rel),
         "confidence": cfg.get("default_confidence", "low"),
+        "assertion": assertion,
     }
 
 
 def _split_clause(sentence: str) -> List[str]:
     return [c.strip() for c in re.split(r"[，,；;：:]", sentence) if c.strip()]
+
+
+def _entity_pos(text: str, label: str) -> int:
+    """词边界实体定位：EGF 不应匹配 EGFR 内部的 EGF（否则'autophosphorylation' 会误判 EGF→EGFR）。
+
+    拉丁实体用词边界（前后不得是字母/数字/连字符），中文/通用名用普通子串。
+    """
+    if re.search(r"[A-Za-z]", label):
+        m = re.search(r"(?<![A-Za-z0-9])" + re.escape(label) + r"(?![A-Za-z0-9])", text)
+        return m.start() if m else -1
+    return text.find(label)
 
 
 def _source_target(clause: str, entities: List[Dict[str, Any]], imap: Dict[str, Any]
@@ -236,15 +306,15 @@ def _source_target(clause: str, entities: List[Dict[str, Any]], imap: Dict[str, 
     """
     found: List[Tuple[int, str]] = []
     for e in entities:
-        idx = clause.find(e["label"])
+        idx = _entity_pos(clause, e["label"])
         if idx >= 0:
             found.append((idx, e["label"]))
     found.sort()
+    # 只按"完全相同 label"去重：EGF vs EGFR、MEK vs MEK1 是不同实体（前缀关系，都保留）。
+    # 状态前缀（GTP-RAS→RAS）已在实体抽取阶段剥离，这里无需再做子串去重。
     uniq: List[Tuple[int, str]] = []
     for pos, lab in found:
-        if any(lab != other and lab in other for _, other in found):
-            continue
-        if all(not (lab in o or o in lab) for _, o in uniq):
+        if lab not in [o[1] for o in uniq]:
             uniq.append((pos, lab))
     if len(uniq) < 2:
         return None, None, "unknown"
@@ -259,6 +329,52 @@ def _source_target(clause: str, entities: List[Dict[str, Any]], imap: Dict[str, 
     else:
         direction = "unknown"
     return src, tgt, direction
+
+
+def _source_target_means(clause: str, entities: List[Dict[str, Any]]
+                         ) -> Tuple[Optional[str], Optional[str]]:
+    """手段状语：'X 通过[手段] 核心动词 Y' / 'X inhibits Y by [手段]' 的主干是 X→Y。
+
+    例：'PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化' 主干 = PTEN→AKT（inhibition），
+    不能取 PTEN→PIP3（那是手段对象）；'PTEN inhibits AKT by dephosphorylating PIP3'
+    主干 = PTEN→AKT。
+    """
+    m = re.search(r"通过|经由|借助|利用", clause)
+    if m:
+        pre, post = clause[: m.start()], clause[m.end():]
+        src = next((e["label"] for e in entities if e["label"] in pre), None)
+        core = re.search(r"抑制|阻断|激活|促进|募集|招募|结合|转位|转运|下调|上调|诱导", post)
+        if not core:
+            return src, None
+        tail = post[core.end():]
+        tgt = next((e["label"] for e in entities if e["label"] in tail and e["label"] != src), None)
+        return src, tgt
+    m_en = re.search(r"\b(by|via|through)\b", clause, re.I)
+    if m_en:
+        before = clause[: m_en.start()]
+        found = [e["label"] for e in entities if e["label"] in before]
+        if len(found) >= 2:
+            return found[0], found[1]
+        return (found[0] if found else None), None
+    return None, None
+
+
+_DRUG_MARK = re.compile(r"([A-Za-z][A-Za-z0-9\-]{0,24})\s*(抑制剂|阻断剂|拮抗剂|激动剂|inhibitor|blocker|antagonist|agonist)", re.I)
+
+
+def _drug_intervention(clause: str) -> Optional[Tuple[str, str]]:
+    """'MEK 抑制剂阻断 MEK→ERK 磷酸化' / 'MEK inhibitor blocks MEK' →
+    (药物实体名, 靶点) = ('MEK抑制剂'/'MEK inhibitor', 'MEK')。
+
+    药物/外源干预的主语是药物，不是内源蛋白：MEK 抑制剂抑制 MEK，而非 MEK 抑制 ERK。
+    """
+    m = _DRUG_MARK.search(clause)
+    if not m:
+        return None
+    target = m.group(1)
+    suffix = m.group(2)
+    sep = " " if re.match(r"^[A-Za-z]", suffix) else ""
+    return (target + sep + suffix, target)
 
 
 def _infer_compartment(sentence: str, ent: Dict[str, Any], comp: Dict[str, Any]) -> Tuple[str, bool, str]:
@@ -306,7 +422,12 @@ def extract(text: str, source_path: Optional[str] = None) -> Dict[str, Any]:
         ents = _extract_latin_entities(sent)
         for e in ents:
             normalize_synonym(e, syn)
+            # 归一后复核机制语境：synonyms.json 可能把 AKT(蛋白) 归到 AKT1(基因) 并强制
+            # kind=gene；若本句无"基因/gene/mRNA"语境，信号通路的 AKT 是蛋白，改回 protein。
+            if e.get("kind") == "gene" and not re.search(r"基因|gene|mRNA|转录本|转录", sent, re.I):
+                e["kind"] = "protein"
             e["source_ref"] = "S%02d: %s" % (sidx, sent[:180])
+            e["quote"] = sent
             lane, tm, _ = _infer_compartment(sent, e, comp)
             e["compartment"] = lane
             e["transmembrane"] = tm
@@ -315,10 +436,46 @@ def extract(text: str, source_path: Optional[str] = None) -> Dict[str, Any]:
             entities_all.append(e)
         feedback = any(kw in sent.lower() for kw in imap.get("feedback_keywords", []))
         for clause in _split_clause(sent):
+            # 药物/外源干预优先：'MEK 抑制剂阻断 MEK→ERK' 主语是药物，靶点是 MEK，
+            # 不是 MEK 抑制 ERK。生成药物实体 + 药物→靶点 inhibition，并注明外源干预。
+            drug = _drug_intervention(clause)
+            if drug:
+                drug_label, target = drug
+                if target in [e["label"] for e in entities_all]:
+                    drug_id = re.sub(r"[^A-Za-z0-9\u4e00-\u9fff]+", "_", drug_label).strip("_")
+                    if drug_id not in [e["id"] for e in entities_all]:
+                        entities_all.append({
+                            "id": drug_id, "label": drug_label, "display_name": drug_label,
+                            "kind": "small_molecule", "species": "", "synonyms": [],
+                            "compartment": "unknown", "transmembrane": False,
+                            "source_ref": "S%02d: %s" % (sidx, sent[:180]),
+                            "evidence": "auto-extracted (drug)",
+                            "quote": sent,
+                        })
+                    relations.append({
+                        "id": "e%03d" % (len(relations) + 1),
+                        "source": drug_label, "target": target,
+                        "relation": "inhibition", "marker": "tbar",
+                        "line_style": "solid", "color_key": "inhibition",
+                        "direction": "unknown", "confidence": "medium",
+                        "phrase": "药物干预", "feedback": False,
+                        "source_ref": "S%02d: %s" % (sidx, clause[:120]),
+                        "evidence": clause[:160],
+                        "quote": clause,
+                    })
+                    uncertainties.append("S%02d 关系 %s->%s 为药物/外源干预，非内源调控，须复核靶点" %
+                                         (sidx, drug_label, target))
+                    continue
             # 关系按分句判定：整句判定会被"激活的 EGFR"这类定语或
             # "抑制 AKT 的活化"里句尾的"活化"带偏，把抑制画成激活。
             rel = classify_relation(clause, imap)
-            src, tgt, direction = _source_target(clause, ents, imap)
+            # 手段状语：'X 通过[手段] 核心动词 Y' / 'X inhibits Y by [手段]' 取主干 X→Y，
+            # 否则按分句前两个实体取源/靶。
+            if re.search(r"通过|经由|借助|利用|\b(by|via|through)\b", clause, re.I):
+                src, tgt = _source_target_means(clause, ents)
+                direction = "unknown"
+            else:
+                src, tgt, direction = _source_target(clause, ents, imap)
             if not src or not tgt or src == tgt:
                 continue
             relations.append({
@@ -330,6 +487,7 @@ def extract(text: str, source_path: Optional[str] = None) -> Dict[str, Any]:
                 "phrase": rel["phrase"], "feedback": feedback and rel["marker"] in ("arrow", "tbar"),
                 "source_ref": "S%02d: %s" % (sidx, clause[:120]),
                 "evidence": clause[:160],
+                "quote": clause,
             })
             if direction == "unknown":
                 uncertainties.append("S%02d 关系 %s->%s 缺方向证据，标 direction=unknown" % (sidx, src, tgt))

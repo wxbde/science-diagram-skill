@@ -36,6 +36,23 @@ def _compartments() -> Dict[str, Any]:
     return read_json(SKILL_ROOT / "config" / "compartments.json", {})
 
 
+def _imap() -> Dict[str, Any]:
+    return read_json(SKILL_ROOT / "config" / "interaction_map.json", {})
+
+
+def _rel_semantics(r: Dict[str, Any]) -> Dict[str, Any]:
+    """关系语义字段兜底：Agent 若只写 {id,source,target,relation}，从 interaction_map
+    按 relation 类型推导 marker/line_style/color_key/default_confidence，不要求预计算。"""
+    rel = r.get("relation", "unknown")
+    cfg = _imap().get("relations", {}).get(rel, {})
+    return {
+        "marker": r.get("marker", cfg.get("marker", "none")),
+        "line_style": r.get("line_style", cfg.get("line_style", "solid")),
+        "color_key": r.get("color_key", cfg.get("color_key", rel)),
+        "confidence": r.get("confidence", cfg.get("default_confidence", "low")),
+    }
+
+
 def _resolve_map(entities: List[Dict[str, Any]]) -> Dict[str, str]:
     """关系端点归一映射：source/target 可写实体 id 或 label，统一归一到 label。
 
@@ -236,6 +253,7 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
             "transmembrane": bool(e.get("transmembrane", False)),
             "confidence": e.get("confidence", ""),
             "source_ref": e.get("source_ref", ""),
+            "quote": e.get("quote", ""),
             "data": e.get("data", {}),
             "data_source": e.get("data_source", {}),
             "encoded_size_scale": enc["encoded_size_scale"],
@@ -256,9 +274,13 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
     lane_index = {l: i for i, l in enumerate(used_lanes)}
 
     edges: List[Dict[str, Any]] = []
+    dangling_edges: List[Dict[str, Any]] = []
     for r in relations:
-        s, t = pos.get(r["source"]), pos.get(r["target"])
+        s, t = pos.get(r.get("source", "")), pos.get(r.get("target", ""))
         if not s or not t:
+            # 悬空边：端点指向不存在的实体——不静默丢弃，记入 spec 供校验拦截（C18）
+            dangling_edges.append({"id": r.get("id", ""), "source": r.get("source", ""),
+                                   "target": r.get("target", ""), "relation": r.get("relation", "unknown")})
             continue
         scx, scy = s["x"] + s["w"] / 2, s["y"] + s["h"] / 2
         tcx, tcy = t["x"] + t["w"] / 2, t["y"] + t["h"] / 2
@@ -300,16 +322,18 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
             if abs(tcx - midx) < 4:
                 path = [(scx, sy), (scx, ty), (tcx, ty)]
             label_at = (round((scx + midx) / 2, 1), round((sy + ty) / 2 - 9, 1))
+        sem = _rel_semantics(r)
         edges.append({
-            "id": r["id"], "source": r["source"], "target": r["target"],
-            "relation": r["relation"], "marker": r["marker"],
-            "line_style": r["line_style"], "color_key": r["color_key"],
+            "id": r.get("id", "e%d" % len(edges)), "source": r.get("source", ""), "target": r.get("target", ""),
+            "relation": r.get("relation", "unknown"),
+            "marker": sem["marker"], "line_style": sem["line_style"], "color_key": sem["color_key"],
             "direction": r.get("direction", "unknown"),
-            "confidence": r.get("confidence", "low"),
+            "confidence": sem["confidence"],
             "feedback": feedback,
             "phrase": r.get("phrase", ""),
             "evidence": r.get("evidence", ""),
             "source_ref": r.get("source_ref", ""),
+            "quote": r.get("quote", ""),
             "path": [[round(x, 1), round(y, 1)] for x, y in path],
             "label_at": list(label_at),
         })
@@ -375,6 +399,7 @@ def build(mech: Dict[str, Any]) -> Dict[str, Any]:
         "lanes": lane_rects,
         "nodes": nodes,
         "edges": edges,
+        "dangling_edges": dangling_edges,
         "legend": legend,
         "marker_legend": marker_legend,
         "data_encoding": de_legend,

@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import read_json, write_json, utc_now  # noqa: E402
+from common import read_json, write_json, utc_now, read_text  # noqa: E402
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 
@@ -56,8 +56,25 @@ def _attr(tag: str, key: str) -> str:
     return m.group(1) if m else ""
 
 
+def _canonical(text: str) -> str:
+    """Normalize for verbatim matching: drop citation markers, fullwidth->halfwidth,
+    punctuation and whitespace; keep letters/digits/CJK; lowercase."""
+    t = str(text or "")
+    t = re.sub(r"[\uff01-\uff5e]", lambda m: chr(ord(m.group(0)) - 0xFEE0), t)
+    t = re.sub(r"\[[^\]]*\]", "", t)
+    t = t.lower()
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]", "", t)
+
+
+def _strip_sref(value: str) -> str:
+    """Strip the 'S01: ' locator prefix from a source_ref, leaving the verbatim text."""
+    v = str(value or "").strip()
+    m = re.match(r"^S\d{1,3}:\s*", v)
+    return v[m.end():].strip() if m else v
+
+
 def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
-             allow_missing_export: bool = False) -> Dict[str, Any]:
+             allow_missing_export: bool = False, source_text: str = "") -> Dict[str, Any]:
     checks: List[Dict[str, Any]] = []
     style = _style()
     imap = _imap()
@@ -422,6 +439,10 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
     # 题面："图上的每一条边能否回溯""画错一处等于给出错误论断"。
     # 独立于 C2（C2 只比对 SVG↔spec；若两者被同时改错，只有本项能抓）。
     struct_bad = []
+    dangling = spec.get("dangling_edges", [])
+    if dangling:
+        struct_bad.append("悬空边%d条:%s" % (len(dangling),
+                         ",".join(str(d.get("id", "?")) for d in dangling[:6])))
     node_ids = [str(n.get("id")) for n in nodes]
     edge_ids = [str(e.get("id")) for e in edges]
     # 边端点可写实体 id 或 label（通用示意图常见短 id + 中文长 label），
@@ -448,6 +469,45 @@ def validate(spec: Dict[str, Any], svg: str, export_report: Dict[str, Any],
     add("C18_graph_integrity", not struct_bad,
         "; ".join(struct_bad[:6]) or "节点/边ID唯一，%d条边端点均指向存在实体label" % len(edges))
 
+    # C20 逐字原文锚定：每个图元携带的 quote（材料逐字原句）必须在源材料全文逐字出现。
+    # 题面要求 "scientific judgement remains native/LLM Judge, not a literal quote pass"，
+    # 本项把"实体/关系是否真的在材料里"从 LLM 主观判断转为机器可核验的原文锚定。
+    # 只抓"写了引用但原文没有"（捏造/张冠李戴）；"引用缺失"由 harbor_run 的复核硬闸负责完整性。
+    anchor_bad = []
+    n_anchored = 0
+    n_unquoted = 0
+    canon_src = _canonical(source_text)
+    for n in nodes:
+        q = str(n.get("quote", "") or "").strip()
+        if not q:
+            q = _strip_sref(n.get("source_ref", ""))
+        if q and not q.lower().startswith("auto-extracted"):
+            if canon_src and _canonical(q) and _canonical(q) not in canon_src:
+                anchor_bad.append("节点%s引用不在原文" % (n.get("id", n.get("label", "?"))))
+            else:
+                n_anchored += 1
+        else:
+            n_unquoted += 1
+    for e in edges:
+        q = str(e.get("quote", "") or "").strip()
+        if not q:
+            ev = str(e.get("evidence", "") or "").strip()
+            q = ev if (ev and not ev.lower().startswith("auto-extracted")) else _strip_sref(e.get("source_ref", ""))
+        if q and not q.lower().startswith("auto-extracted"):
+            if canon_src and _canonical(q) and _canonical(q) not in canon_src:
+                anchor_bad.append("边%s引用不在原文" % (e.get("id", "?")))
+            else:
+                n_anchored += 1
+        else:
+            n_unquoted += 1
+    if anchor_bad:
+        c20_detail = "; ".join(anchor_bad[:6])
+    elif not canon_src:
+        c20_detail = "锚定=%d 无引用=%d（源材料缺失，未逐字比对）" % (n_anchored, n_unquoted)
+    else:
+        c20_detail = "锚定=%d 无引用=%d，全部逐字命中原文" % (n_anchored, n_unquoted)
+    add("C20_source_verbatim", not anchor_bad, c20_detail)
+
     overall = "pass" if all(c["status"] == "pass" for c in checks) else "fail"
     return {
         "schema_version": "science-diagram/validation-1.0",
@@ -467,13 +527,22 @@ def main(argv=None) -> int:
     ap.add_argument("--spec", required=True)
     ap.add_argument("--svg", required=True)
     ap.add_argument("--export-report", help="export_report.json；无则 C8 记为 fail")
+    ap.add_argument("--source-text", help="源材料全文（文件路径或内联文本），用于 C20 逐字原文锚定")
     ap.add_argument("--out", required=True)
     ap.add_argument("--verification", required=True)
     args = ap.parse_args(argv)
     spec = read_json(args.spec, {}) or {}
     svg = Path(args.svg).read_text(encoding="utf-8", errors="replace")
     exp = read_json(args.export_report, {}) if args.export_report else {}
-    result = validate(spec, svg, exp, allow_missing_export=not args.export_report)
+    source_text = ""
+    if args.source_text:
+        sp = Path(args.source_text)
+        if sp.exists() and sp.is_file():
+            source_text = read_text(sp)
+        else:
+            source_text = args.source_text
+    result = validate(spec, svg, exp, allow_missing_export=not args.export_report,
+                      source_text=source_text)
     write_json(args.out, result)
     write_json(args.verification, {"overall": result["overall"],
                                    "summary": result["summary"],

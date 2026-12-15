@@ -30,7 +30,7 @@
 | 得分点 | 分值 | 负责脚本/规则 | 自检项 | 产物证明 |
 |---|---|---|---|---|
 | 新增能力 | 5 | 文字→图元边结构化映射、箭头语义判定、区室约束布局、图例数据编码校验、可编辑源生成、**候选→LLM 复核定稿通道** | 能力各有对应校验项 | `docs/innovation_evidence.md` + `validation.json` + `review_curate.py` |
-| 方法改进 | 5 | 同义名保守归一、实体消歧、分句关系判定+**手段状语主干判定**、全局列布局、**改关系自动重算端点/线宽(置信度)**、**19 项真校验** | C3/C5/C6/C10/C11-C18 | `references/`、`config/synonyms.json`、`extract_mechanism.classify_relation`、`review_curate._remap_relation_fields` |
+| 方法改进 | 5 | 同义名保守归一、实体消歧、分句关系判定+**手段状语主干判定**、全局列布局、**改关系自动重算端点/线宽(置信度)**、**20 项真校验（含 C20 逐字原文锚定）** | C3/C5/C6/C10/C11-C18/C20 | `references/`、`config/synonyms.json`、`extract_mechanism.classify_relation`、`review_curate._remap_relation_fields` |
 | 创新证据 | 5 | 逐项写清相对基础 Agent 的能力边界与价值 | 边界声明 + 实测反例 | `docs/innovation_evidence.md`（含"故意删 data_source→C10 fail"等反证） |
 
 ## 四、可靠体验（10 分）
@@ -39,7 +39,7 @@
 |---|---|---|---|---|
 | 调用与易用性 | 3 | `SKILL.md` frontmatter(name/description) 写清触发条件；调用流程与示例 | 按说明能否独立跑通最小样例 | `SKILL.md`、`docs/usage.md`、`examples/minimal_example/README.md` |
 | 运行稳定性 | 4 | `build_diagram.py` 确定性的全局列布局（含前向环防递归 + id/label 端点归一解析） | `stability_test.py` 7 拓扑（4 生物 + 通用流程/材料泳道 + 前向环 + 层级 id≠label）×2 次，校验pass+可编辑+重复指纹一致 | `stability_report.json`（7/7 通过） |
-| 异常处理 | 3 | 六类均已落地：缺方向 C7、**同名基因/蛋白 C11**、**数据矛盾 C12**、字体 C8/C17、导出失败 partial、**元素过多/重叠 C13** + 悬空边/重复ID C18 + `edit_diagram.py` 拒绝改科学事实 + **`chart/edit_chart.py` 拒绝改数值/误差/字段/单位/来源/图型** | 缺方向/歧义/矛盾/字体不可替换/导出失败/元素过多六类均有可执行检查，各项反例实测 fail；图/表两侧编辑拒绝均有反例实测 | `validation.json` C7/C11/C12/C13/C17/C18、`result.json.uncertainty`、`edit_report.json.rejected_detail` |
+| 异常处理 | 3 | 六类均已落地：缺方向 C7、**同名基因/蛋白 C11**、**数据矛盾 C12**、字体 C8/C17、导出失败 partial、**元素过多/重叠 C13** + 悬空边/重复ID C18 + **捏造引用 C20** + `edit_diagram.py` 拒绝改科学事实 + **`chart/edit_chart.py` 拒绝改数值/误差/字段/单位/来源/图型**；**`negative_controls_test.py` 8 个结构反例逐项证明坏例 fail（含跨膜区室错位、悬空边、C20 捏造引用）** | 缺方向/歧义/矛盾/字体不可替换/导出失败/元素过多六类均有可执行检查，反例实测 fail；图/表两侧编辑拒绝均有反例实测 | `validation.json` C7/C11/C12/C13/C17/C18/C20、`result.json.uncertainty`、`edit_report.json.rejected_detail`、`negative_controls_report.json` |
 
 ## 五、生态贡献（10 分）
 
@@ -59,7 +59,7 @@
 
 ## 覆盖缺口与诚实边界
 
-1. **本地已用 `local-test/` 实测两种案例格式**：生物 inline-mechanism case 与 material case（19/19 通过）、数据图表 grouped_bar case（20/20 通过）；own16rubric 为结构/流程类，由通用关系（包含/并列/上下游/因果/时序）+ 材料泳道覆盖。正式案例效果仍以平台下发后为准，本表不伪装为已覆盖全部隐藏细节。
+1. **本地已用 `local-test/` 实测两种案例格式**：生物 inline-mechanism case 与 material case（20/20 通过，material case 含 C20 逐字原文锚定）、数据图表 grouped_bar case（20/20 通过）；own16rubric 为结构/流程类，由通用关系（包含/并列/上下游/因果/时序）+ 材料泳道覆盖。正式案例效果仍以平台下发后为准，本表不伪装为已覆盖全部隐藏细节。
 2. **科学判断归属**：relation 是否正确、图表数值是否可信由 Agent/LLM 依材料复核，本 Skill 保证"图面与声明/数据一致"而非代替科学判断（题目明确禁止臆造）。
 3. **增益分数归属**：平台对照白板判定，本 Skill 提供可核验对照工具，不伪造分数。
 4. **统计边界**：数据图表只做数值→图元映射，不计算均值/误差/显著性、不选统计方法（题面「不负责」项）。

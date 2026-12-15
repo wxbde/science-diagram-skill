@@ -14,7 +14,8 @@
       "compartment": "extracellular",
       "transmembrane": false,
       "confidence": "high",
-      "source_ref": "S01: EGF 配体在细胞外"
+      "source_ref": "S01: EGF 配体在细胞外",
+      "quote": "EGF 配体在细胞外结合跨膜受体 EGFR"
     },
     {
       "id": "EGFR",
@@ -25,7 +26,8 @@
       "compartment": "membrane",
       "transmembrane": true,
       "confidence": "high",
-      "source_ref": "S01: 结合跨膜受体 EGFR"
+      "source_ref": "S01: 结合跨膜受体 EGFR",
+      "quote": "EGF 配体在细胞外结合跨膜受体 EGFR"
     },
     {
       "id": "GRB2",
@@ -36,7 +38,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S02: 接头蛋白 GRB2"
+      "source_ref": "S02: 接头蛋白 GRB2",
+      "quote": "激活的 EGFR 通过接头蛋白 GRB2 募集 SOS"
     },
     {
       "id": "SOS",
@@ -47,7 +50,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S02: 募集 SOS"
+      "source_ref": "S02: 募集 SOS",
+      "quote": "激活的 EGFR 通过接头蛋白 GRB2 募集 SOS"
     },
     {
       "id": "RAS",
@@ -58,7 +62,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "high",
-      "source_ref": "S03: RAS 由 GDP 结合状态转换为 GTP 结合状态"
+      "source_ref": "S03: RAS 由 GDP 结合状态转换为 GTP 结合状态",
+      "quote": "SOS 促进 RAS 由 GDP 结合状态转换为 GTP 结合状态"
     },
     {
       "id": "RAF",
@@ -69,7 +74,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "high",
-      "source_ref": "S04: 激活 RAF 激酶"
+      "source_ref": "S04: 激活 RAF 激酶",
+      "quote": "GTP-RAS 激活 RAF 激酶"
     },
     {
       "id": "MEK",
@@ -80,7 +86,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "high",
-      "source_ref": "S04: RAF 磷酸化 MEK"
+      "source_ref": "S04: RAF 磷酸化 MEK",
+      "quote": "RAF 磷酸化 MEK"
     },
     {
       "id": "ERK",
@@ -91,7 +98,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "high",
-      "source_ref": "S05: MEK 磷酸化 ERK"
+      "source_ref": "S05: MEK 磷酸化 ERK",
+      "quote": "MEK 磷酸化 ERK"
     },
     {
       "id": "ELK1",
@@ -102,7 +110,8 @@
       "compartment": "nucleus",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S06: 核内激活转录因子 ELK1"
+      "source_ref": "S06: 核内激活转录因子 ELK1",
+      "quote": "磷酸化 ERK 转位进入细胞核，在核内激活转录因子 ELK1"
     },
     {
       "id": "FOS",
@@ -113,7 +122,8 @@
       "compartment": "nucleus",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S06: 促进 FOS 基因的表达"
+      "source_ref": "S06: 促进 FOS 基因的表达",
+      "quote": "ELK1 促进 FOS 基因的表达"
     },
     {
       "id": "PTEN",
@@ -124,7 +134,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S07: PTEN 通过去磷酸化 PIP3"
+      "source_ref": "S07: PTEN 通过去磷酸化 PIP3",
+      "quote": "PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化"
     },
     {
       "id": "AKT",
@@ -135,7 +146,8 @@
       "compartment": "cytoplasm",
       "transmembrane": false,
       "confidence": "medium",
-      "source_ref": "S07: 抑制 AKT 的活化"
+      "source_ref": "S07: 抑制 AKT 的活化",
+      "quote": "PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化"
     }
   ],
   "relations": [
@@ -152,7 +164,8 @@
       "phrase": "结合",
       "feedback": false,
       "source_ref": "S01",
-      "evidence": "EGF 配体在细胞外结合跨膜受体 EGFR"
+      "evidence": "EGF 配体在细胞外结合跨膜受体 EGFR",
+      "quote": "EGF 配体在细胞外结合跨膜受体 EGFR"
     },
     {
       "id": "e002",
@@ -167,7 +180,8 @@
       "phrase": "募集",
       "feedback": false,
       "source_ref": "S02",
-      "evidence": "激活的 EGFR 通过接头蛋白 GRB2"
+      "evidence": "激活的 EGFR 通过接头蛋白 GRB2",
+      "quote": "激活的 EGFR 通过接头蛋白 GRB2"
     },
     {
       "id": "e003",
@@ -182,7 +196,8 @@
       "phrase": "募集",
       "feedback": false,
       "source_ref": "S02",
-      "evidence": "GRB2 募集 SOS"
+      "evidence": "GRB2 募集 SOS",
+      "quote": "GRB2 募集 SOS"
     },
     {
       "id": "e004",
@@ -197,7 +212,8 @@
       "phrase": "促进",
       "feedback": false,
       "source_ref": "S03",
-      "evidence": "SOS 促进 RAS 由 GDP 结合状态转换为 GTP 结合状态"
+      "evidence": "SOS 促进 RAS 由 GDP 结合状态转换为 GTP 结合状态",
+      "quote": "SOS 促进 RAS 由 GDP 结合状态转换为 GTP 结合状态"
     },
     {
       "id": "e005",
@@ -212,7 +228,8 @@
       "phrase": "激活",
       "feedback": false,
       "source_ref": "S04",
-      "evidence": "GTP-RAS 激活 RAF 激酶"
+      "evidence": "GTP-RAS 激活 RAF 激酶",
+      "quote": "GTP-RAS 激活 RAF 激酶"
     },
     {
       "id": "e006",
@@ -227,7 +244,8 @@
       "phrase": "磷酸化",
       "feedback": false,
       "source_ref": "S04",
-      "evidence": "RAF 磷酸化 MEK"
+      "evidence": "RAF 磷酸化 MEK",
+      "quote": "RAF 磷酸化 MEK"
     },
     {
       "id": "e007",
@@ -242,7 +260,8 @@
       "phrase": "磷酸化",
       "feedback": false,
       "source_ref": "S05",
-      "evidence": "MEK 磷酸化 ERK"
+      "evidence": "MEK 磷酸化 ERK",
+      "quote": "MEK 磷酸化 ERK"
     },
     {
       "id": "e008",
@@ -257,7 +276,8 @@
       "phrase": "转位",
       "feedback": false,
       "source_ref": "S06",
-      "evidence": "磷酸化 ERK 转位进入细胞核，激活 ELK1"
+      "evidence": "磷酸化 ERK 转位进入细胞核，激活 ELK1",
+      "quote": "磷酸化 ERK 转位进入细胞核，在核内激活转录因子 ELK1"
     },
     {
       "id": "e009",
@@ -272,7 +292,8 @@
       "phrase": "表达",
       "feedback": false,
       "source_ref": "S06",
-      "evidence": "ELK1 促进 FOS 基因的表达"
+      "evidence": "ELK1 促进 FOS 基因的表达",
+      "quote": "ELK1 促进 FOS 基因的表达"
     },
     {
       "id": "e010",
@@ -287,7 +308,8 @@
       "phrase": "抑制",
       "feedback": true,
       "source_ref": "S07",
-      "evidence": "PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化，形成负反馈"
+      "evidence": "PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化，形成负反馈",
+      "quote": "PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化"
     },
     {
       "id": "e011",
@@ -302,7 +324,8 @@
       "phrase": "阻断",
       "feedback": false,
       "source_ref": "S08",
-      "evidence": "MEK 抑制剂可阻断 MEK 对 ERK 的磷酸化"
+      "evidence": "MEK 抑制剂可阻断 MEK 对 ERK 的磷酸化",
+      "quote": "MEK 抑制剂可阻断 MEK 对 ERK 的磷酸化"
     }
   ],
   "uncertainties": [

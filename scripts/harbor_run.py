@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -123,17 +124,40 @@ def probe_case(case: Dict[str, Any], case_file: Path) -> Dict[str, Any]:
         if str(p) not in seen:
             seen.add(str(p))
             uniq.append(str(p))
-    # 内嵌 mechanism 探测
+    # 内嵌 mechanism 探测：mechanism 键 或 顶层 entities+relations 均接受
     inline_mech = None
     for block in _containers(case):
-        if isinstance(block.get("mechanism"), dict) and block["mechanism"].get("entities"):
-            inline_mech = block["mechanism"]
+        m = block.get("mechanism")
+        if isinstance(m, dict) and m.get("entities"):
+            inline_mech = m
+            break
+        if isinstance(block.get("entities"), list) and isinstance(block.get("relations"), list):
+            inline_mech = {
+                "schema_version": "science-diagram/mechanism-1.0",
+                "case_id": str(case_id) if case_id is not None else "",
+                "title": block.get("title", ""),
+                "entities": block["entities"],
+                "relations": block["relations"],
+                "uncertainties": block.get("uncertainties", []),
+            }
+            break
+    # 案例自带自检/评分表（own16rubric）：rubric/checklist/checks/requirements 等键
+    rubric = None
+    for block in _containers(case):
+        for key in ("rubric", "rubric_items", "checklist", "checks", "requirements",
+                    "self_check", "self_check_items", "acceptance", "rubrics"):
+            val = block.get(key)
+            if isinstance(val, list) and val:
+                rubric = val
+                break
+        if rubric is not None:
             break
     return {
         "case_id": str(case_id) if case_id is not None else None,
         "output_contract": contract,
         "source_candidates": uniq,
         "inline_mechanism": inline_mech,
+        "rubric": rubric,
         "probed_at": utc_now(),
     }
 
@@ -263,6 +287,77 @@ def _add_summary(result: Dict[str, Any]) -> None:
     oc = result.get("output_contract")
     if isinstance(oc, dict) and "result_summary" in oc:
         oc["result_summary"] = summary
+
+
+# own16rubric 16 点 → 机器检查映射（与 references/validation.md 一致）。判断性条目无机器
+# 检查的映射为空，由 Agent 依材料与图面复核后补。
+_RUBRIC_MACHINE_MAP = [
+    (r"实体.*(类型|声明)", ["C2_node_provenance", "C5_nomenclature"]),
+    (r"斜体|正体|基因.*蛋白|蛋白.*基因", ["C5_nomenclature"]),
+    (r"实体.*(来源|inferred|回溯)", ["C2_node_provenance", "C5_nomenclature"]),
+    (r"关系.*(类型|方向|来源)|边.*(来源|方向)", ["C2_edge_provenance", "C7_uncertainty"]),
+    (r"视觉.*区分|可区分|端点|箭头.*抑制|激活.*抑制", ["C3_edge_semantics"]),
+    (r"边.*两端|指向.*(实体|声明)|已声明实体", ["C18_graph_integrity"]),
+    (r"受体.*膜|配体.*胞外|转录因子.*核|区室|跨膜", ["C6_compartment"]),
+    (r"上下游|方向.*正确|反向流", ["C7_uncertainty", "C18_graph_integrity"]),
+    (r"分支|反馈", ["C1_structure", "C16_feedback_flow"]),
+    (r"图例.*(箭头|形状)|图例列出|图例.*覆盖", ["C4_legend_consistency", "C15_marker_legend"]),
+    (r"颜色|大小|线宽|编码|图例.*映射", ["C10_data_encoding", "C14_line_style_legend"]),
+    (r"数值.*(溯源|来源)|来源值|数据.*一致", ["C10_data_encoding", "C12_data_consistency"]),
+    (r"可编辑.*SVG|SVG.*可编辑|text|源文件", ["C9_editable"]),
+    (r"PDF|PNG|dpi|嵌入字体|分辨率", ["C8_export"]),
+    (r"改.*标签|重导出|编辑.*标签|保留编辑", ["C9_editable"]),
+    (r"result\.json|状态.*诚实|不确定.*限制|完整", []),
+]
+
+
+def _rubric_item_text(item: Any) -> str:
+    if isinstance(item, dict):
+        return str(item.get("item") or item.get("text") or item.get("point") or
+                   item.get("description") or item.get("name") or "")
+    return str(item)
+
+
+def _fill_rubric(result: Dict[str, Any], rubric: List[Any], validation: Dict[str, Any],
+                 edit_report: Dict[str, Any]) -> None:
+    """把案例自带的自检/评分表逐点核对写入 result.verification.rubric。
+
+    机器可核验的部分直接取 validation 的 check 状态；判断性条目标 pending 交由
+    Agent/LLM 依材料与图面复核补写（SKILL.md 明确 scientific judgement 归 Agent）。
+    """
+    if not rubric:
+        return
+    checks = {c.get("check"): c.get("status") for c in validation.get("checks", [])}
+    entries = []
+    for idx, item in enumerate(rubric, 1):
+        text = _rubric_item_text(item)
+        matched = [cid for pat, cids in _RUBRIC_MACHINE_MAP if re.search(pat, text, re.I) for cid in cids]
+        if matched:
+            statuses = [checks.get(cid, "missing") for cid in matched]
+            status = "fail" if "fail" in statuses else ("pass" if all(s == "pass" for s in statuses)
+                                                       else "partial")
+            evidence = "machine:%s" % ",".join("%s=%s" % (cid, checks.get(cid, "missing")) for cid in matched)
+        else:
+            status, evidence = "pending", "需 Agent 依材料与图面复核"
+        entries.append({"item": "#%d %s" % (idx, text), "status": status, "evidence": evidence,
+                        "rubric_text": text})
+    # 编辑类条目（改标签重导出）用 edit_report 佐证
+    if edit_report and edit_report.get("applied") is not None:
+        for e in entries:
+            if "重导出" in e["rubric_text"] or "标签" in e["rubric_text"]:
+                e["status"] = "pass" if edit_report.get("applied", 0) > 0 else "fail"
+                e["evidence"] = "edit_report: applied=%s rejected=%s" % (
+                    edit_report.get("applied"), edit_report.get("rejected"))
+    # verification 键可能是产物路径字符串（artifact 自动填充），转成 dict 以承载 rubric
+    v = result.get("verification")
+    if isinstance(v, str):
+        v = {"path": v}
+        result["verification"] = v
+    elif not isinstance(v, dict):
+        v = {}
+        result["verification"] = v
+    v["rubric"] = entries
+    v["rubric_source"] = "case-embedded checklist（机器可核验部分已填，判断性条目由 Agent 补）"
 
 
 def _copy_artifacts(work_dir: Path, out_dir: Path) -> List[str]:
@@ -402,6 +497,12 @@ def _run_chart_case(case: Dict[str, Any], case_file: Path, probe: Dict[str, Any]
     if (out_dir / "edit_report.json").exists():
         result["change_records"].append("edit_report.json / revision_diff.json / revisions/（按指令编辑）")
 
+    # 案例自带自检/评分表：逐点核对（图表侧机器可核验部分）
+    if probe.get("rubric"):
+        _fill_rubric(result, probe["rubric"],
+                     read_json(out_dir / "validation.json", {}) or {},
+                     read_json(out_dir / "edit_report.json", {}) or {})
+
     result["status"] = "completed" if (out_dir / "figure.svg").exists() else "partial"
     if result["status"] != "completed":
         result["uncertainty"].append("可编辑 SVG 未生成，交付不完整")
@@ -537,7 +638,7 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         result["change_records"].append("curation_log.json（规则候选→LLM定稿逐条差异）")
     for name, desc in (
         ("evidence_map.json", "图元->实体/关系->材料证据映射（含来源哈希）"),
-        ("validation.json", "图例/线宽/端点/字体/图结构自洽与命名规范真校验（19项）"),
+        ("validation.json", "图例/线宽/端点/字体/图结构自洽、命名规范与逐字原文锚定真校验（20项）"),
         ("figure.svg", "可编辑矢量源（图元带 data-* 溯源属性）"),
         ("version_log.json", "脚本/配置哈希与步骤耗时"),
     ):
@@ -554,10 +655,38 @@ def run(args: argparse.Namespace) -> Dict[str, Any]:
         result["edit_rejected"] = ed.get("rejected", 0)
         result["change_records"].append("edit_report.json / revision_diff.json / revisions/")
 
+    # 案例自带自检/评分表（own16rubric）：逐点核对，机器可核验部分填 pass/fail，判断性条目 pending
+    if probe.get("rubric"):
+        _fill_rubric(result, probe["rubric"], validation,
+                     read_json(out_dir / "edit_report.json", {}) or {})
+
     result["status"] = "completed" if (out_dir / "figure.svg").exists() else "partial"
     if verification.get("overall") != "pass":
         result["status"] = "partial"
         result["uncertainty"].append("真校验未全部通过，交付标注为 partial")
+
+    # 复核硬闸：机制由规则抽取自材料时，必须经过 LLM 复核定稿（curation_log 存在），
+    # 否则交付 partial——规则候选不得当作定稿（题面：scientific judgement 必须由 LLM 做出）。
+    extracted_from_material = bool(material) and not mech_src
+    if extracted_from_material and not (out_dir / "curation_log.json").exists():
+        result["status"] = "partial"
+        result["uncertainty"].append(
+            "机制由规则抽取自材料但未经过 LLM 复核定稿（无 curation_log），交付标注 partial")
+
+    # 逐字锚定硬闸：源材料存在时，实体/关系须带 quote（材料逐字原句）供 C20 机器核验；
+    # 全缺 quote 时 C20 无法执行逐字比对，交付标注 partial。
+    if material:
+        mj = read_json(out_dir / "mechanism.json", {}) or {}
+        ents = mj.get("entities", []) or []
+        rels = mj.get("relations", []) or []
+        if (ents or rels):
+            quoted = sum(1 for e in ents if str(e.get("quote", "") or "").strip())
+            quoted += sum(1 for r in rels if str(r.get("quote", "") or "").strip())
+            if quoted == 0:
+                result["status"] = "partial"
+                result["uncertainty"].append(
+                    "实体/关系均缺 quote 逐字原文锚定，C20 无法逐字核验，交付标注 partial")
+
     _add_summary(result)
     write_json(out_dir / "result.json", result)
     print("[harbor_run] status=%s case_id=%s verification=%s out=%s" %

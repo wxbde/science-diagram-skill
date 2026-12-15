@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import read_json, sha256_file, write_json, utc_now  # noqa: E402
+from common import get_pymupdf, read_json, sha256_file, write_json, utc_now  # noqa: E402
 
 UNIT_RE = re.compile(r"(%\s*|％|mg|kg|g|mL|ml|L|μM|uM|nM|pg|ng|μg|ng/mL|copies|fold|mmol|mol|s\b|min\b|h\b|days?\b|岁|例|人|次|倍|℃|°C)", re.I)
 NUM_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$")
@@ -159,6 +159,26 @@ def read_delimited(path: Path, delimiter: str) -> Dict[str, Any]:
     return _rows_to_dataset(rows, path, "csv" if delimiter == "," else "tsv", None)
 
 
+def read_markdown(path: Path) -> Dict[str, Any]:
+    """Markdown 表格（| 分隔）→ dataset；非表格内容回退逗号/制表解析。
+
+    跳过分隔行（|---|---|）；管道符号是 Markdown 表格的列边界，不是 CSV 逗号。
+    """
+    raw = path.read_text(encoding="utf-8-sig", errors="replace")
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    table = [ln for ln in lines if "|" in ln]
+    if len(table) >= 2:
+        rows: List[List[str]] = []
+        for ln in table:
+            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+            if cells and all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c != ""):
+                continue  # 分隔行 |---|---|
+            rows.append(cells)
+        if rows:
+            return _rows_to_dataset(rows, path, "md", None)
+    return read_delimited(path, ",")
+
+
 def read_json_source(path: Path) -> Dict[str, Any]:
     obj = read_json(path, None)
     if obj is None:
@@ -233,19 +253,37 @@ def read_xlsx(path: Path, sheet_name: Optional[str] = None) -> Dict[str, Any]:
 
 
 def read_pdf_table(path: Path) -> Dict[str, Any]:
-    """PDF 材料：抽取文本行，按空白/制表切列；不臆造数据，只忠实抽取并告警。"""
+    """PDF 材料：抽取文本行，按空白/制表切列；不臆造数据，只忠实抽取并告警。
+
+    文本抽取回退链：PyMuPDF → pdftotext（与机制材料 PDF 同一策略），不依赖 pypdf（平台可能未装）。
+    """
     warnings: List[str] = []
+    text = ""
     try:
-        from pypdf import PdfReader
-        reader = PdfReader(str(path))
+        fitz, _ = get_pymupdf()
+        if fitz is not None:
+            doc = fitz.open(str(path))
+            text = "\n".join(page.get_text() for page in doc)
+            doc.close()
+    except Exception:  # noqa: BLE001
+        text = ""
+    if not (text or "").strip():
+        try:
+            import subprocess
+            r = subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True, timeout=120)
+            if r.returncode == 0:
+                text = r.stdout or ""
+        except Exception:  # noqa: BLE001
+            text = ""
+    if not (text or "").strip():
+        return _empty_dataset(path, "pdf", None, ["PDF 文本抽取失败（缺 PyMuPDF 与 pdftotext），建议提供 CSV/XLSX 源数据"])
+    try:
         lines: List[List[str]] = []
-        for page in reader.pages:
-            text = page.extract_text() or ""
-            for ln in text.splitlines():
-                parts = re.split(r"\s{2,}|\t", ln.strip())
-                parts = [p.strip() for p in parts if p.strip()]
-                if len(parts) >= 2:
-                    lines.append(parts)
+        for ln in text.splitlines():
+            parts = re.split(r"\s{2,}|\t", ln.strip())
+            parts = [p.strip() for p in parts if p.strip()]
+            if len(parts) >= 2:
+                lines.append(parts)
         if not lines:
             return _empty_dataset(path, "pdf", None, ["PDF 未抽取到表格文本，建议提供 CSV/XLSX 源数据"])
         warnings.append("PDF 表格来自文本抽取，列切分可能不准；请以原始数值核对后再作图")
@@ -259,7 +297,9 @@ def read_source(path: str | Path, sheet: Optional[str] = None) -> Dict[str, Any]
     if not p.exists():
         return _empty_dataset(p, "missing", sheet, ["源文件不存在：%s" % p])
     suf = p.suffix.lower()
-    if suf in (".csv", ".txt", ".md"):
+    if suf == ".md":
+        return read_markdown(p)
+    if suf in (".csv", ".txt"):
         return read_delimited(p, ",")
     if suf == ".tsv":
         return read_delimited(p, "\t")
