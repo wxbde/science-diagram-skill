@@ -224,6 +224,21 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
         if re.search(r"(activ|inhibit|suppress|recruit|bind|phosphorylat|ubiquitinat|translocat|express|promot|upregulat|downregulat)", before, re.I):
             search_text = before.strip()
     low = search_text.lower()
+
+    # 名词化过程："X 促进/诱导/介导 Y 的 [磷酸化/泛素化/表达/募集/转运/结合/激活]" →
+    # 关系是后面的过程名词（"EGFR 诱导 ERK 的磷酸化"= EGFR 磷酸化 ERK），不是泛化的"促进→activation"。
+    # 仅当有促进类谓语时才把过程名词当主关系；"AKT 的活化"这类无谓语抽象名词仍走原过滤丢弃，
+    # "抑制 AKT 的活化"（抑制不在促进清单）也仍走 inhibition，不受影响。
+    _PROC_NOM = {"磷酸化": "phosphorylation", "泛素化": "ubiquitination", "表达": "expression",
+                 "募集": "recruitment", "转运": "translocation", "结合": "binding",
+                 "激活": "activation", "活化": "activation"}
+    m_nom = re.search(r"的\s*([\u4e00-\u9fff]{2,6})[。；;！？]?$", sentence)
+    if m_nom and re.search(r"促进|诱导|介导|导致|引起|触发|增强|上调|驱动", sentence):
+        proc = m_nom.group(1)
+        rel_nom = _PROC_NOM.get(proc)
+        if rel_nom and rel_nom in imap.get("relations", {}):
+            return _rel_result(rel_nom, proc, imap["relations"][rel_nom], search_text)
+
     # 特异性高的语义优先于泛化的 activation/expression：
     # "RAF 磷酸化 MEK"同时含"激活"语境时应判 phosphorylation，
     # "抑制 AKT 的活化"应判 inhibition 而非被句尾"活化"带成 activation。

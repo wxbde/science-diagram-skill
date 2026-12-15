@@ -165,6 +165,16 @@ def main(argv=None) -> int:
     checks.append(("英文被动方向 MEK→ERK", any(
         r.get("source") == "MEK" and r.get("target") == "ERK" and r.get("relation") == "phosphorylation"
         for r in rels), ""))
+    m = ex.extract("EGFR 诱导 ERK 的磷酸化。")
+    rels = m.get("relations", [])
+    checks.append(("名词化 诱导...磷酸化→phosphorylation", any(
+        r.get("source") == "EGFR" and r.get("target") == "ERK" and r.get("relation") == "phosphorylation"
+        for r in rels), ""))
+    m = ex.extract("ELK1 促进 FOS 基因的表达。")
+    rels = m.get("relations", [])
+    checks.append(("名词化 促进...表达→expression", any(
+        r.get("source") == "ELK1" and r.get("target") == "FOS" and r.get("relation") == "expression"
+        for r in rels), ""))
 
     # 9) 英文机制抽取（v3.6.0）：描述词不入图、词边界不误配、by/via 主干、药物识别
     m = ex.extract("EGF ligand binds to the transmembrane receptor EGFR.")
