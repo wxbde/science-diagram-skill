@@ -1,5 +1,10 @@
 # 变更记录
 
+## 3.7.1（2026-12-15）— 否定句处理 + 复核 quote 同步（语义正确性补强）
+- **否定句不臆造正向边**：`extract_mechanism._has_negation` 在关系动词前 1~6 字符内检测否定词（不/并不/未/无法/无/非/没有…），命中则把关系降级为 `unknown` 并加 uncertainty"否定句，未断言正向关系，标 unknown 待复核"。"PTEN 不激活 AKT"不再画成 activation、"RAS 并不抑制 RAF"不再画成 inhibition——真实机制材料里否定句常见，画错正向边=错误论断。
+- **复核 quote 同步**：`review_curate` 的 `ENTITY_FIELDS`/`REL_FIELDS` 加入 `quote`，make-sheet 展示当前 quote 供 LLM 核对；复核改 label/kind/source/target/relation 等语义字段但未同步 quote 时，uncertainty 明确 flag"锚点可能失配"。防止 C20 锚点与定稿论断脱节。
+- 反例实测：否定句→unknown（非 activation/inhibition）、改 relation 未同步 quote→flag 失配；negative_controls 增至 24 项（+2 否定 +1 复核同步）。PIPELINE_VERSION 3.7.1。
+
 ## 3.7.0（2026-12-15）— 逐字原文锚定（C20）+ 复核硬闸（science-diagram-skill 提交版）
 - **C20 逐字原文锚定**：`mechanism.json` 的每个 entity/relation 新增 `quote` 字段（材料里支撑该图元的**逐字原句**，不转写不缩写）；`extract_mechanism.py` 抽取时自动填 `quote`（实体=所在整句、关系=所在分句，均为逐字子串），`build_diagram.py` 透传到 spec，`validate_diagram.py` 新增 `--source-text` 与 C20 检查：quote 去引注/全角转半角/标点空白后必须逐字出现在源材料全文，否则 fail。
 - **复核硬闸**：`harbor_run.py` 在「机制由 --material 规则抽取却无 curation_log（未复核定稿）」或「源材料存在而实体/关系全缺 quote」两种情况下，直接把交付标 `partial`——规则候选不再能冒充定稿。

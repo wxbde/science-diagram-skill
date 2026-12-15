@@ -262,12 +262,18 @@ def classify_relation(sentence: str, imap: Dict[str, Any]) -> Dict[str, Any]:
     for rel in order:
         cfg = imap["relations"].get(rel, {})
         for phrase in cfg.get("phrases", []):
-            if hit_pos(phrase) >= 0:
+            pos = hit_pos(phrase)
+            if pos >= 0:
+                if _has_negation(search_text, pos):
+                    return _rel_result("unknown", "否定:" + phrase, imap["relations"]["unknown"], search_text)
                 return _rel_result(rel, phrase, cfg, search_text)
     for rel in order:
         cfg = imap["relations"].get(rel, {})
         for kw in cfg.get("keywords", []):
-            if hit_pos(kw) >= 0:
+            pos = hit_pos(kw)
+            if pos >= 0:
+                if _has_negation(search_text, pos):
+                    return _rel_result("unknown", "否定:" + kw, imap["relations"]["unknown"], search_text)
                 return _rel_result(rel, kw, cfg, search_text)
     return _rel_result("unknown", "", imap["relations"]["unknown"], search_text)
 
@@ -280,6 +286,19 @@ def _rel_result(rel: str, phrase: str, cfg: Dict[str, Any], assertion: str = "")
         "confidence": cfg.get("default_confidence", "low"),
         "assertion": assertion,
     }
+
+
+_NEGATION_RE = re.compile(r"不|并未|并不|未|无法|无非|非|没有|别|莫|不再|不能|不会|无")
+
+
+def _has_negation(text: str, verb_pos: int) -> bool:
+    """检查关系动词前 1~6 个字符内是否有否定词（"不激活""并不抑制""未上调""无法磷酸化"）。
+
+    "X 不激活 Y" 说的是"不发生激活"，不是"X 抑制 Y"——否定句不能画成正向边，
+    应降级为 unknown（宁可 unknown 不臆造），由 Agent 依材料决定是否画成抑制/无效应。
+    """
+    before = text[max(0, verb_pos - 6):verb_pos]
+    return bool(_NEGATION_RE.search(before))
 
 
 def _split_clause(sentence: str) -> List[str]:
@@ -489,6 +508,9 @@ def extract(text: str, source_path: Optional[str] = None) -> Dict[str, Any]:
                 "evidence": clause[:160],
                 "quote": clause,
             })
+            if str(rel["phrase"]).startswith("否定:"):
+                uncertainties.append("S%02d 关系 %s->%s 为否定句（%s），未断言正向关系，标 unknown 待复核" %
+                                     (sidx, src, tgt, clause[:60]))
             if direction == "unknown":
                 uncertainties.append("S%02d 关系 %s->%s 缺方向证据，标 direction=unknown" % (sidx, src, tgt))
 

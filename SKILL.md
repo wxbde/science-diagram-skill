@@ -53,7 +53,7 @@ description: 依据科研材料生成可编辑、可溯源、图例自洽的科�
 - **宁可 unknown，不要臆造**。判不出方向就 `direction=unknown`，图例明示"关系或方向待确认"。
 - **证据强度**：每条边有 `confidence`（high/medium/low）与 `source_ref`；每条边也要写 `quote`（材料里支撑该关系的**逐字原句**），弱证据在 uncertainties 说明。
 - **小心定语陷阱**："激活的 EGFR 募集 SOS"里"激活的"是修饰语，主关系是 recruitment（募集），不是 activation。规则抽取会尽量规避，但**你必须复核**。
-- **小心否定句**："抑制 AKT 的活化"主关系是 inhibition，不能被句尾"活化"带成 activation。
+- **小心否定句**："抑制 AKT 的活化"主关系是 inhibition，不能被句尾"活化"带成 activation；"X 不激活 Y"这类真否定句（不/并不/未/无法…）抽取器自动降级为 unknown 并加"否定句"不确定性，**你复核时按材料决定**是否画成抑制/无效应，不得臆造正向边。
 - **小心手段状语**："PTEN 通过去磷酸化 PIP3 抑制 AKT 的活化"里"去磷酸化 PIP3"是手段，主论断是"抑制 AKT"（inhibition），不能画成 phosphorylation。抽取器会识别"通过/经/借助 + 手段动词 + 宾语 + 核心调控动词"并把主干落在核心动词上，你仍须复核端点。
 - **药物/外源干预**：如"MEK 抑制剂阻断 MEK→ERK"，按 inhibition 画，但在 evidence/uncertainties 注明这是药物干预而非内源调控。
 

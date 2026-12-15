@@ -145,6 +145,16 @@ def main(argv=None) -> int:
     checks.append(("GTP-RAS 剥离为 RAS 非假实体",
                    "RAS" in labels and not any("GTP-RAS" in l for l in labels), ""))
     checks.append(("PTEN 不被状态前缀误拆", "PTEN" in labels, ""))
+    m = ex.extract("PTEN 不激活 AKT。")
+    rels = m.get("relations", [])
+    checks.append(("否定句不判 activation", not any(
+        r.get("source") == "PTEN" and r.get("target") == "AKT" and r.get("relation") == "activation"
+        for r in rels), ""))
+    m = ex.extract("RAS 并不抑制 RAF。")
+    rels = m.get("relations", [])
+    checks.append(("双重否定不判 inhibition", not any(
+        r.get("source") == "RAS" and r.get("target") == "RAF" and r.get("relation") == "inhibition"
+        for r in rels), ""))
 
     # 9) 英文机制抽取（v3.6.0）：描述词不入图、词边界不误配、by/via 主干、药物识别
     m = ex.extract("EGF ligand binds to the transmembrane receptor EGFR.")
@@ -186,6 +196,25 @@ def main(argv=None) -> int:
     v_bad = validate_diagram.validate(spec2, svg2, {}, allow_missing_export=True, source_text=src_text)
     checks.append(("C20 捏造引用→fail",
                    _check_status(v_bad, "C20_source_verbatim") == "fail", ""))
+
+    # 11) 复核协议 quote 同步：改 relation 未同步 quote → 应 flag 锚点失配
+    import review_curate as rc
+    mech_r = {"entities": [{"id": "A", "label": "EGFR", "kind": "protein", "species": "hsa",
+                            "compartment": "membrane", "source_ref": "S01: EGFR 位于膜",
+                            "quote": "EGFR 位于膜"}],
+              "relations": [{"id": "e1", "source": "A", "target": "B", "relation": "binding",
+                             "marker": "none", "line_style": "solid", "color_key": "binding",
+                             "direction": "forward", "confidence": "medium", "phrase": "结合",
+                             "feedback": False, "source_ref": "S01", "evidence": "EGF 结合 EGFR",
+                             "quote": "EGF 结合 EGFR"}],
+              "uncertainties": []}
+    sheet_r = rc.make_sheet(mech_r)
+    sheet_r["relations"][0]["decision"] = "correct"
+    sheet_r["relations"][0]["overrides"] = {"relation": "activation"}
+    sheet_r["relations"][0]["reason"] = "应为激活"
+    res_r = rc.apply_sheet(mech_r, sheet_r)
+    checks.append(("复核改relation未同步quote→flag失配", any(
+        "未同步 quote" in u for u in res_r["mechanism"]["uncertainties"]), ""))
 
     all_pass = all(c[1] for c in checks)
     report = {

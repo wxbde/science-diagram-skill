@@ -32,9 +32,9 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 # 可被 correct 覆盖的安全字段白名单（科学事实字段允许 Agent 依材料纠正，
 # 但每条覆盖都必须写 reason，并进入 curation_log）
 ENTITY_FIELDS = {"label", "display_name", "kind", "species", "compartment",
-                 "transmembrane", "entity_id", "source_ref", "synonyms"}
+                 "transmembrane", "entity_id", "source_ref", "synonyms", "quote"}
 REL_FIELDS = {"source", "target", "relation", "direction", "confidence",
-              "phrase", "feedback", "marker", "line_style", "color_key", "evidence"}
+              "phrase", "feedback", "marker", "line_style", "color_key", "evidence", "quote"}
 VALID_DECISION = {"confirm", "correct", "reject"}
 
 
@@ -109,6 +109,7 @@ def make_sheet(mech: Dict[str, Any]) -> Dict[str, Any]:
             "transmembrane": bool(e.get("transmembrane", False)),
             "entity_id": e.get("entity_id", ""),
             "evidence": e.get("source_ref", "") or e.get("evidence", ""),
+            "quote": e.get("quote", "") or "",
             "risk_flags": _entity_risk_flags(e, syn),
             "decision": "confirm", "overrides": {}, "reason": "",
         })
@@ -120,6 +121,7 @@ def make_sheet(mech: Dict[str, Any]) -> Dict[str, Any]:
             "direction": r.get("direction", ""), "confidence": r.get("confidence", ""),
             "phrase": r.get("phrase", ""), "feedback": bool(r.get("feedback", False)),
             "evidence": r.get("evidence", "") or r.get("source_ref", ""),
+            "quote": r.get("quote", "") or "",
             "risk_flags": _relation_risk_flags(r, imap),
             "decision": "confirm", "overrides": {}, "reason": "",
         })
@@ -184,12 +186,15 @@ def apply_sheet(mech: Dict[str, Any], sheet: Dict[str, Any]) -> Dict[str, Any]:
             new_uncertainties.append("复核删除实体 %s：%s" % (e.get("label", ""), rv.get("reason", "") or "无理由"))
             continue
         if decision == "correct":
-            for k, v in (rv.get("overrides") or {}).items():
+            ov = rv.get("overrides") or {}
+            for k, v in ov.items():
                 if k in ENTITY_FIELDS and k in e:
                     changes.append({"scope": "entity", "id": eid, "field": k,
                                     "from": e.get(k), "to": v,
                                     "reason": rv.get("reason", ""), "evidence": rv.get("evidence", "")})
                     e[k] = v
+            if any(k in ov for k in ("label", "kind", "species")) and "quote" not in ov:
+                new_uncertainties.append("实体 %s 复核改语义字段但未同步 quote：请确认逐字原文仍支持定稿" % eid)
             stats["entities_corrected"] += 1
         else:
             stats["entities_confirmed"] += 1
@@ -223,6 +228,8 @@ def apply_sheet(mech: Dict[str, Any], sheet: Dict[str, Any]) -> Dict[str, Any]:
                     r[k] = v
             if "relation" in ov:  # 关系变了必须重算端点/线宽，防止箭头与语义脱节
                 _remap_relation_fields(r, imap, keep_confidence="confidence" in ov)
+            if any(k in ov for k in ("source", "target", "relation")) and "quote" not in ov:
+                new_uncertainties.append("关系 %s 复核改语义字段但未同步 quote：请确认逐字原文仍支持定稿" % rid)
             stats["relations_corrected"] += 1
             if not (rv.get("reason") or "").strip():
                 new_uncertainties.append("关系 %s 被 correct 但未写依据，请人工确认" % rid)
